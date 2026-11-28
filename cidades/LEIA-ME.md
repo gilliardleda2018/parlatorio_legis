@@ -65,7 +65,12 @@ aplicar de novo: `sudo legis modelo --reaplicar`.
 ## O que já vem em todo pacote
 
 - **Rádio da Câmara:** programação contínua e as sessões ao vivo, servidas pelo próprio LEGIS.
-- **Certificado HTTPS:** é criado na instalação. Cada Câmara tem a sua autoridade, que só vale para a rede local, e a
+- **Endereço com certificado válido, sem instalar nada nos aparelhos:** `https://<nome>.local.aggillintelligence.com.br`.
+  O nome aponta para o IP do servidor **dentro** da Câmara: o LEGIS continua local (mesa de som, tempo de fala e telas
+  não passam pela internet). Na instalação, o servidor registra o nome no Controle da Aggilli e tira sozinho o
+  certificado do Let's Encrypt; a chave nunca sai da máquina. A cada 15 minutos ele confere o IP e a renovação é
+  automática. Para refazer: `sudo legis dominio`. Para não usar: `LEGIS_DOMINIO=0` no `/etc/legis/legis.env`.
+- **Certificado HTTPS da rede local (pelo IP ou .local):** é criado na instalação. Cada Câmara tem a sua autoridade, que só vale para a rede local, e a
   chave nunca sai do servidor. O kit para os aparelhos fica pronto em `/var/lib/legis/certificado-aparelhos`
   (`sudo legis certificado /media/<pendrive>`). Com rede, basta abrir `http://<nome>.local/certificado` em cada
   aparelho.
