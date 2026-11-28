@@ -256,6 +256,28 @@ ok() { sim "$1" && echo "sim" || echo "não"; }
 echo
 echo "${NEGRITO}Instalando:${FIM} ${ROTULO:-cidade escolhida no painel do presidente} · rádio: sim · transcrição: $(ok "$TRANSCRICAO") · IA local: $(ok "$IA") (${MEMORIA_GB} GB de RAM) · videoconferência: $(ok "$JITSI") · YouTube: $([ -n "$YOUTUBE_CHAVE" ] && echo "chave configurada" || echo "chave depois, no painel") · internet: $([ -n "$TS_AUTHKEY" ] && echo "Tailscale" || echo "só rede local") · endereço: https://$IP"
 
+# ---- trava: computador de trabalho (área de trabalho gráfica). O LEGIS troca o nome da máquina, ocupa as portas
+# 80/443 e liga serviços; num PC de uso pessoal isso é engano quase sempre (o comando foi colado no terminal errado).
+# Com terminal, pede para digitar o nome da Câmara; sem terminal, só com FORCAR=1.
+area_de_trabalho() {
+  [ "$(systemctl get-default 2>/dev/null)" = graphical.target ] && return 0
+  loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}' | while read -r s; do
+    loginctl show-session "$s" -p Type --value 2>/dev/null; done | grep -qE '^(x11|wayland|mir)$'
+}
+if [ "${FORCAR:-0}" != 1 ] && [ "$(hostname)" != "$NOME" ] && area_de_trabalho; then
+  echo
+  echo "${NEGRITO}ATENÇÃO: esta máquina parece um computador de trabalho${FIM} (tem área de trabalho gráfica)."
+  echo "  Máquina: $(hostname)   IP: $IP"
+  echo "  Instalar o LEGIS aqui troca o nome dela para \"$NOME\", usa as portas 80/443 e liga serviços."
+  echo "  Se você queria instalar no servidor da Câmara, pare agora (Ctrl+C) e rode o comando no terminal DELE."
+  if [ -r "$TTY" ] && { : < "$TTY"; } 2>/dev/null; then
+    read -rp "  Para instalar AQUI mesmo, digite o nome da Câmara ($NOME): " CONFIRMA < "$TTY" || CONFIRMA=""
+    [ "$CONFIRMA" = "$NOME" ] || { echo "Instalação cancelada: o LEGIS não foi instalado e o nome da máquina não mudou."; exit 1; }
+  else
+    echo "Instalação cancelada: o LEGIS não foi instalado e o nome da máquina não mudou. (Para instalar aqui mesmo: FORCAR=1)"; exit 1
+  fi
+fi
+
 # ---- nome da máquina: https://NOME.local na rede da Câmara
 # Atualização sem pacote de Câmara: segue o nome do LEGIS já instalado (não o nome antigo da máquina).
 # Pacote de uma Câmara: o nome é o dela, mesmo que a máquina venha de outro teste (ex.: "arame"). O certificado
