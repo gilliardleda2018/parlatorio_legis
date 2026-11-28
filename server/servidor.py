@@ -4861,11 +4861,51 @@ def certificado() -> tuple[Path, Path] | None:
         return None
 
 
-def vigiar_certificado(ctx, intervalo=300):
+class CertificadoPublico:
+    """Certificado Let's Encrypt do nome público da Câmara (<nome>.local.aggillintelligence.com.br, que aponta para o IP
+    local), tirado pelo próprio servidor (sudo legis dominio). Vale só para esse nome (SNI): pelo IP ou pelo .local
+    continua o certificado da autoridade da Câmara. Renovado em disco, é recarregado sem reiniciar o LEGIS."""
+
+    def __init__(self):
+        self.nome = (os.environ.get("TLS_PUBLICO_NOME") or "").strip().lower()
+        self.crt = Path(os.environ.get("TLS_PUBLICO_CERT") or "/nao-configurado")
+        self.key = Path(os.environ.get("TLS_PUBLICO_KEY") or "/nao-configurado")
+        self.ctx: ssl.SSLContext | None = None
+        self._marca = None
+        self.carregar()
+
+    def carregar(self) -> bool:
+        if not self.nome:
+            return False
+        try:
+            marca = (self.crt.stat().st_mtime_ns, self.key.stat().st_mtime_ns)
+        except OSError:
+            return False
+        if marca == self._marca:
+            return False
+        ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        try:
+            ctx.load_cert_chain(str(self.crt), str(self.key))
+        except (OSError, ssl.SSLError) as e:
+            print(f"Certificado público ({self.nome}) não carregou: {e}", flush=True)
+            return False
+        self.ctx, self._marca = ctx, marca
+        return True
+
+    def sni(self, sock, nome, _ctx):
+        if self.ctx and nome and nome.lower().rstrip(".") == self.nome:
+            sock.context = self.ctx
+
+
+def vigiar_certificado(ctx, intervalo=300, publico: "CertificadoPublico | None" = None):
     """IP novo pelo DHCP ou nome trocado com o LEGIS ligado: renova o certificado do servidor (mesma autoridade) e
     passa a usá-lo nas conexões novas, sem reiniciar."""
     while True:
         time.sleep(intervalo)
+        if publico and publico.carregar():
+            print(f"Certificado público recarregado: https://{publico.nome}", flush=True)
+        if os.environ.get("TLS_CERT"):
+            continue
         try:
             crt = TLS_DIR / "servidor.crt"
             if tls.precisa_renovar(crt):
@@ -4933,6 +4973,9 @@ def main():
     if par:
         ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         ctx.load_cert_chain(str(par[0]), str(par[1]))
+        publico = CertificadoPublico()
+        if publico.nome:
+            ctx.sni_callback = publico.sni
         try:
             https = ServidorTLS((HOST, PORTA_HTTPS), Manipulador, ctx)   # mesmo HOST do HTTP (atrás de proxy: 127.0.0.1)
         except OSError as e:
@@ -4941,8 +4984,11 @@ def main():
     if par:
         HTTPS_ATIVO = True
         threading.Thread(target=https.serve_forever, daemon=True).start()
-        if not os.environ.get("TLS_CERT"):
-            threading.Thread(target=vigiar_certificado, args=(ctx,), daemon=True).start()
+        threading.Thread(target=vigiar_certificado, daemon=True,
+                         args=(ctx, max(1, int(os.environ.get("LEGIS_VIGIA_CERTIFICADO") or 300)), publico)).start()
+        if publico.ctx:
+            print(f"Endereço público com certificado válido: https://{publico.nome}"
+                  + ("" if PORTA_HTTPS == 443 else f":{PORTA_HTTPS}"), flush=True)
         ips = [i for i in tls.ips_locais() if i != "127.0.0.1"]
         print(f"HTTPS: https://localhost:{PORTA_HTTPS}" + "".join(f"  https://{i}:{PORTA_HTTPS}" for i in ips[:3]))
         print("Primeiro acesso de cada aparelho (instala o certificado e abre o LEGIS): "

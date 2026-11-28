@@ -300,7 +300,7 @@ if [ -d /run/systemd/system ]; then
   docker info >/dev/null 2>&1 && echo "  ${VERDE}✔${FIM} Docker ligado" \
     || echo "  Aviso: o Docker não respondeu; videoconferência, IA e internet tentam de novo com  sudo legis extras"
 fi
-EXTRAS=(avahi-daemon python3-venv)
+EXTRAS=(avahi-daemon python3-venv certbot)
 echo "Instalando o LEGIS e ${EXTRAS[*]} (alguns minutos)..."
 REINSTALAR=()   # mesma versão já instalada: roda a configuração de novo (rodar o instalador outra vez conserta)
 [ "$(dpkg-query -W -f='${Version}' "$(dpkg-deb -f "$DEB" Package)" 2>/dev/null)" = "$(dpkg-deb -f "$DEB" Version)" ] && REINSTALAR=(--reinstall)

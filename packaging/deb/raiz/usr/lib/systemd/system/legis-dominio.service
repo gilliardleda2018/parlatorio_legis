@@ -1,0 +1,8 @@
+[Unit]
+Description=LEGIS — nome público aponta para o IP atual desta máquina
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/legis dominio --ip

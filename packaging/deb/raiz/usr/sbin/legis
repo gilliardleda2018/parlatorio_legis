@@ -9,6 +9,7 @@
 #   legis importar-portal [url]  sessões, matérias e ex-vereadores do portal da Câmara (legislativomunicipal.com)
 #   legis certificado [pasta]   kit do certificado para os aparelhos (copia para a pasta, ex.: pendrive)
 #   legis modelo [--reaplicar]  modelo da cidade em uso; --reaplicar aplica de novo as preferências
+#   legis dominio [--ip]  endereço público com certificado válido (<nome>.local.aggillintelligence.com.br → IP local)
 set -euo pipefail
 APP=/opt/legis
 DADOS=/var/lib/legis
@@ -38,6 +39,74 @@ ip_da_maquina() {
   [ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}')
   printf '%s' "$ip"
 }
+# ---- endereço público com certificado válido em qualquer aparelho, sem instalar nada:
+# https://<nome>.local.aggillintelligence.com.br aponta para o IP DESTA máquina na rede da Câmara (o LEGIS continua
+# local: mesa de som, tempo de fala e telas não passam pela internet). O certificado é do Let's Encrypt, tirado aqui
+# pelo DNS (a chave nunca sai desta máquina); o Controle da Aggilli só escreve os registros DNS deste nome.
+DOMINIO_ZONA="${LEGIS_DOMINIO_ZONA:-local.aggillintelligence.com.br}"
+CONTROLE_URL="${LEGIS_CONTROLE_URL:-https://controle.aggillintelligence.com.br}"
+TOKEN_DOMINIO="$ETC/dominio.token"
+nome_dominio() { local n; n=$(le LEGIS_NOME "$ENVF"); printf '%s' "${n:-$(hostname)}"; }
+controle() {   # controle CAMINHO JSON → corpo da resposta; falha com a mensagem do Controle
+  local saida codigo
+  saida=$(curl -sS -m 90 -w '\n%{http_code}' -H 'Content-Type: application/json' --data-binary @- \
+    "$CONTROLE_URL/controle/v1/legis/$1" <<<"$2") || { echo "sem resposta do Controle ($CONTROLE_URL)" >&2; return 1; }
+  codigo=${saida##*$'\n'}; saida=${saida%$'\n'*}
+  [ "$codigo" -lt 300 ] || { echo "Controle respondeu $codigo: $saida" >&2; return 1; }
+  printf '%s' "$saida"
+}
+json() { python3 -c 'import json,sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' "$@"; }
+token_dominio() {   # registra o nome desta Câmara no Controle na primeira vez (o token fica só aqui, legível pelo root)
+  if [ ! -s "$TOKEN_DOMINIO" ]; then
+    local r; r=$(controle registrar "$(json nome "$(nome_dominio)")") || return 1
+    umask 077; python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' <<<"$r" > "$TOKEN_DOMINIO"; umask 022
+  fi
+  cat "$TOKEN_DOMINIO"
+}
+dominio_ip() {   # o nome passa a apontar para o IP atual desta máquina (só manda se mudou)
+  local ip ultimo; ip=$(ip_da_maquina); ultimo=$(cat "$DADOS/.dominio-ip" 2>/dev/null || true)
+  [ -n "$ip" ] || { echo "sem IP na rede"; return 1; }
+  [ "$ip" != "$ultimo" ] || [ "${1:-}" = "--forcar" ] || return 0
+  controle ip "$(json nome "$(nome_dominio)" token "$(token_dominio)" ip "$ip")" >/dev/null || return 1
+  printf '%s' "$ip" > "$DADOS/.dominio-ip"
+  echo "$(nome_dominio).$DOMINIO_ZONA → $ip"
+}
+acme_hook() {   # chamado pelo certbot: publica (ou limpa) o desafio DNS deste nome
+  local nome; nome=$(nome_dominio)
+  [ "${CERTBOT_DOMAIN:-}" = "$nome.$DOMINIO_ZONA" ] || { echo "domínio inesperado: ${CERTBOT_DOMAIN:-}"; return 1; }
+  if [ "$1" = auth ]; then
+    controle desafio "$(json nome "$nome" token "$(token_dominio)" valor "$CERTBOT_VALIDATION")" >/dev/null
+  else
+    controle desafio/limpar "$(json nome "$nome" token "$(token_dominio)")" >/dev/null || true
+  fi
+}
+acme_instalar() {   # chamado pelo certbot a cada certificado novo: cópia legível pelo LEGIS (recarrega sozinho)
+  local de="${RENEWED_LINEAGE:-/etc/letsencrypt/live/$(nome_dominio).$DOMINIO_ZONA}" para="$DADOS/tls"
+  mkdir -p "$para"
+  install -m 640 -o root -g legis "$de/fullchain.pem" "$para/publico.crt"
+  install -m 640 -o root -g legis "$de/privkey.pem" "$para/publico.key"
+}
+dominio() {
+  root dominio
+  command -v certbot >/dev/null || apt-get install -y -q --no-install-recommends certbot >/dev/null
+  local nome fqdn; nome=$(nome_dominio); fqdn="$nome.$DOMINIO_ZONA"
+  dominio_ip --forcar || return 1
+  if [ ! -s "$DADOS/tls/publico.crt" ] || ! openssl x509 -in "$DADOS/tls/publico.crt" -noout -checkend 2592000 >/dev/null 2>&1; then
+    echo "Tirando o certificado de $fqdn (Let's Encrypt, cerca de 1 minuto)..."
+    certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
+      --manual --preferred-challenges dns -d "$fqdn" \
+      --manual-auth-hook "/usr/sbin/legis _acme auth" --manual-cleanup-hook "/usr/sbin/legis _acme limpar" \
+      --deploy-hook "/usr/sbin/legis _acme instalar" >/dev/null || { echo "O certificado não saiu (veja /var/log/letsencrypt/letsencrypt.log)"; return 1; }
+    [ -s "$DADOS/tls/publico.crt" ] || RENEWED_LINEAGE="/etc/letsencrypt/live/$fqdn" acme_instalar
+  fi
+  local muda=0
+  for par in "TLS_PUBLICO_NOME=$fqdn" "TLS_PUBLICO_CERT=$DADOS/tls/publico.crt" "TLS_PUBLICO_KEY=$DADOS/tls/publico.key"; do
+    grep -qxF "$par" "$ENVF" || { sed -i "/^${par%%=*}=/d" "$ENVF"; echo "$par" >> "$ENVF"; muda=1; }
+  done
+  [ "$muda" = 0 ] || reiniciar   # só na primeira vez; as renovações o LEGIS recarrega sem reiniciar
+  if [ -d /run/systemd/system ]; then systemctl enable --now legis-dominio.timer >/dev/null 2>&1 || true; fi
+  echo "Endereço com certificado válido: https://$fqdn$( p=$(le PORTA_HTTPS "$ENVF"); [ "${p:-443}" = 443 ] || echo ":$p")"
+}
 reiniciar() { if [ -d /run/systemd/system ]; then systemctl restart legis.service; fi; }
 
 resumo() {
@@ -53,7 +122,7 @@ resumo() {
 
  LEGIS — Sistema de Gestão Parlamentar
  ------------------------------------------------------------------
- Abrir o LEGIS:   https://$ip$suf   (rede da Câmara; também https://$(hostname).local$suf)
+ Abrir o LEGIS:   $( pub=$(le TLS_PUBLICO_NOME "$ENVF"); [ -n "$pub" ] && echo "https://$pub$suf   (certificado válido; também https://$ip$suf)" || echo "https://$ip$suf   (rede da Câmara; também https://$(hostname).local$suf)")
  1º acesso:       http://$ip$hsuf/certificado   (em cada aparelho: instala o certificado e abre o LEGIS)
  Internet:        ${url:-não publicado (sudo dpkg-reconfigure legis, com a chave do Tailscale)}
  Presidente:      /presidente — PIN inicial: ${pin:-?} (troque no primeiro acesso)
@@ -180,6 +249,9 @@ extras() {
     mudou=1
   fi
   rm -rf "$marcas"
+  if [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "$(le LEGIS_DOMINIO "$ENVF")" != 0 ]; then
+    ( dominio ) 2>&1 | sed -u 's/^/[endereço] /' || true
+  fi
   if [ -f "$DADOS/.tailscale-chave" ]; then
     if command -v docker >/dev/null; then
       echo "internet: publicando pelo Tailscale Funnel como ${NOME}..."
@@ -260,6 +332,9 @@ case "${1:-estado}" in
     [ -d /run/systemd/system ] && systemctl stop legis.service
     runuser -u legis -- env PARLATORIO_BANCO="$DADOS/legis.db" TRANSCRICAO=0 python3 "$APP/scripts/tse_eleitos.py" "$2" "$3" "$DADOS/legis.db"
     reiniciar ;;
+  dominio)
+    if [ "${2:-}" = "--ip" ]; then root dominio; dominio_ip; else dominio; fi ;;
+  _acme) root _acme; case "${2:-}" in auth|limpar) acme_hook "$2" ;; instalar) acme_instalar ;; esac ;;
   ajuda|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "Comando desconhecido: $1 (legis ajuda)"; exit 1 ;;
 esac
