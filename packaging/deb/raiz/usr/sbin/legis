@@ -29,6 +29,15 @@ le_conf() {
   printf '%s' "$v"
 }
 root() { [ "$(id -u)" = 0 ] || { echo "Use: sudo legis $*"; exit 1; }; }
+# IP desta máquina na rede da Câmara: o da rota de saída (sem Docker, Tailscale nem loopback)
+ip_da_maquina() {
+  local ip
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')
+  [ -n "$ip" ] || ip=$(ip -4 -o addr show scope global 2>/dev/null \
+    | awk '$2 !~ /^(docker|br-|veth|tailscale|lo)/ { split($4, a, "/"); print a[1]; exit }')
+  [ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  printf '%s' "$ip"
+}
 reiniciar() { if [ -d /run/systemd/system ]; then systemctl restart legis.service; fi; }
 
 resumo() {
@@ -36,7 +45,7 @@ resumo() {
   http=$(le PORTA "$ENVF"); https=$(le PORTA_HTTPS "$ENVF"); pin=$(le PIN_PRESIDENTE "$ENVF")
   # na instalação (postinst) o PIN não aparece: o registro do apt fica guardado
   [ "${LEGIS_SEM_PIN:-0}" = 1 ] && pin="veja com  sudo grep PIN_PRESIDENTE $ENVF"
-  ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  ip=$(ip_da_maquina)
   url=$(cat "$ETC/endereco-internet" 2>/dev/null || true)
   local suf=""; [ "$https" != "443" ] && suf=":$https"
   local hsuf=""; [ "${http:-80}" != "80" ] && hsuf=":$http"
@@ -49,7 +58,7 @@ resumo() {
  Internet:        ${url:-não publicado (sudo dpkg-reconfigure legis, com a chave do Tailscale)}
  Presidente:      /presidente — PIN inicial: ${pin:-?} (troque no primeiro acesso)
  Vereadores:      /parlamentar — PIN inicial de cada um em Plenário → PINs iniciais (troca obrigatória)
- Rádio:           $( grep -q '^RADIO_LOCAL=1' "$ENVF" 2>/dev/null && echo "https://$(hostname).local$suf/radio.mp3 (programação em Configurações → Rádio da Câmara)" || echo "não instalada")
+ Rádio:           $( grep -q '^RADIO_LOCAL=1' "$ENVF" 2>/dev/null && echo "https://$ip$suf/radio.mp3 (programação em Configurações → Rádio da Câmara)" || echo "não instalada")
  Checklist:       /usr/share/doc/legis/README.md
 EOF
   if [ -f "$DADOS/.sem-municipio" ]; then
@@ -156,7 +165,7 @@ extras() {
     if command -v docker >/dev/null; then
       (
         echo "videoconferência: instalando o Jitsi da Câmara (cerca de 1 GB)..."
-        ENVF="$ENVF" SERVICO=legis SEM_REINICIAR=1 JITSI_DIR="$DADOS/jitsi" DADOS="$DADOS" bash "$APP/deploy/jitsi/instalar-jitsi.sh" \
+        IP_LOCAL="$(ip_da_maquina)" ENVF="$ENVF" SERVICO=legis SEM_REINICIAR=1 JITSI_DIR="$DADOS/jitsi" DADOS="$DADOS" bash "$APP/deploy/jitsi/instalar-jitsi.sh" \
           && touch "$marcas/jitsi" && echo "videoconferência: pronta"
       ) 2>&1 | sed -u 's/^/[videoconferência] /' &
     else

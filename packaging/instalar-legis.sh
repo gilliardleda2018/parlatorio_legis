@@ -67,7 +67,24 @@ perguntar() {  # perguntar VARIAVEL "texto" [padrão] — lê do terminal mesmo 
 sim() { case "${1,,}" in 1|s|sim|y|yes|true) return 0 ;; *) return 1 ;; esac; }
 slug() { python3 -c "import re,sys,unicodedata as u; t=''.join(c for c in u.normalize('NFD',sys.argv[1]) if u.category(c)!='Mn').lower(); print(re.sub(r'[^a-z0-9]+','-',t).strip('-'))" "$1"; }
 
+# IP desta máquina na rede da Câmara: o da rota de saída (sem Docker, Tailscale nem loopback)
+ip_da_maquina() {
+  local ip
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')
+  [ -n "$ip" ] || ip=$(ip -4 -o addr show scope global 2>/dev/null \
+    | awk '$2 !~ /^(docker|br-|veth|tailscale|lo)/ { split($4, a, "/"); print a[1]; exit }')
+  [ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  printf '%s' "$ip"
+}
+
 echo "${NEGRITO}== LEGIS — Sistema de Gestão Parlamentar: instalação ==${FIM}"
+# ---- antes de tudo: o IP da máquina. Todo endereço que a instalação mostra sai dele (o nome .local depende do
+# avahi e do nome da máquina; o IP funciona em qualquer aparelho da rede)
+IP=$(ip_da_maquina)
+if [ -z "$IP" ]; then
+  echo "Esta máquina não tem IP na rede (cabo ou Wi-Fi desconectado?). Conecte e rode de novo."; exit 1
+fi
+echo "Servidor: ${NEGRITO}$IP${FIM} (máquina $(hostname))"
 export DEBIAN_FRONTEND=noninteractive
 
 # ---- checagem antes de começar: o que faltar aparece agora, não no meio da instalação
@@ -237,12 +254,15 @@ fi
 ROTULO="${CIDADE_PACOTE:-${MUNICIPIO:+$MUNICIPIO/${UF^^}}}"
 ok() { sim "$1" && echo "sim" || echo "não"; }
 echo
-echo "${NEGRITO}Instalando:${FIM} ${ROTULO:-cidade escolhida no painel do presidente} · rádio: sim · transcrição: $(ok "$TRANSCRICAO") · IA local: $(ok "$IA") (${MEMORIA_GB} GB de RAM) · videoconferência: $(ok "$JITSI") · YouTube: $([ -n "$YOUTUBE_CHAVE" ] && echo "chave configurada" || echo "chave depois, no painel") · internet: $([ -n "$TS_AUTHKEY" ] && echo "Tailscale" || echo "só rede local") · endereço: https://$NOME.local"
+echo "${NEGRITO}Instalando:${FIM} ${ROTULO:-cidade escolhida no painel do presidente} · rádio: sim · transcrição: $(ok "$TRANSCRICAO") · IA local: $(ok "$IA") (${MEMORIA_GB} GB de RAM) · videoconferência: $(ok "$JITSI") · YouTube: $([ -n "$YOUTUBE_CHAVE" ] && echo "chave configurada" || echo "chave depois, no painel") · internet: $([ -n "$TS_AUTHKEY" ] && echo "Tailscale" || echo "só rede local") · endereço: https://$IP"
 
 # ---- nome da máquina: https://NOME.local na rede da Câmara
-if [ -f /etc/legis/legis.env ] && [ -z "$NOME_DADO" ]; then
-  SEM_HOSTNAME=1   # atualização: a máquina já tem o LEGIS e um nome; não troca (o certificado é desse nome)
-  NOME=$(hostname)
+# Atualização sem pacote de Câmara: segue o nome do LEGIS já instalado (não o nome antigo da máquina).
+# Pacote de uma Câmara: o nome é o dela, mesmo que a máquina venha de outro teste (ex.: "arame"). O certificado
+# se renova sozinho quando o nome muda, sem trocar a autoridade que os aparelhos já instalaram.
+if [ -f /etc/legis/legis.env ] && [ -z "$NOME_DADO" ] && [ -z "$CIDADE_PACOTE" ]; then
+  NOME=$(grep -E '^LEGIS_NOME=' /etc/legis/legis.env | tail -1 | cut -d= -f2-)
+  NOME="${NOME:-$(hostname)}"
 fi
 if [ "${SEM_HOSTNAME:-0}" != "1" ] && [ "$(hostname)" != "$NOME" ]; then
   hostnamectl set-hostname "$NOME" 2>/dev/null || hostname "$NOME" 2>/dev/null || true
@@ -282,12 +302,21 @@ if [ -d /run/systemd/system ]; then
 fi
 EXTRAS=(avahi-daemon python3-venv)
 echo "Instalando o LEGIS e ${EXTRAS[*]} (alguns minutos)..."
-apt-get install -y -q --no-install-recommends "$DEB" "${EXTRAS[@]}" 2>&1 | grep -vE "^(Selecting|Preparing|Unpacking|Setting up|Processing|\(Reading)" || true
+REINSTALAR=()   # mesma versão já instalada: roda a configuração de novo (rodar o instalador outra vez conserta)
+[ "$(dpkg-query -W -f='${Version}' "$(dpkg-deb -f "$DEB" Package)" 2>/dev/null)" = "$(dpkg-deb -f "$DEB" Version)" ] && REINSTALAR=(--reinstall)
+apt-get install -y -q --no-install-recommends "${REINSTALAR[@]}" "$DEB" "${EXTRAS[@]}" 2>&1 | grep -vE "^(Selecting|Preparing|Unpacking|Setting up|Processing|\(Reading)" || true
 dpkg -s legis 2>/dev/null | grep -q '^Status: install ok installed' || { echo "A instalação do pacote falhou (veja as mensagens acima)."; exit 1; }
 unset TS_AUTHKEY YOUTUBE_CHAVE
 
 echo
 echo "${VERDE}${NEGRITO}✔ LEGIS instalado em $(( ($(date +%s) - INICIO) / 60 )) min $(( ($(date +%s) - INICIO) % 60 )) s.${FIM}"
+P_HTTPS=$(grep -E '^PORTA_HTTPS=' /etc/legis/legis.env 2>/dev/null | cut -d= -f2-); P_HTTP=$(grep -E '^PORTA=' /etc/legis/legis.env 2>/dev/null | cut -d= -f2-)
+SUF=""; [ "${P_HTTPS:-443}" = 443 ] || SUF=":$P_HTTPS"
+HSUF=""; [ "${P_HTTP:-80}" = 80 ] || HSUF=":$P_HTTP"
+echo
+echo "  ${NEGRITO}Abra no navegador:  https://$IP$SUF${FIM}   (também https://$NOME.local$SUF)"
+echo "  1º acesso em cada aparelho:  http://$IP$HSUF/certificado"
+echo
 echo "  Certificado dos aparelhos sem internet (pendrive): sudo legis certificado"
 [ -n "$MUNICIPIO" ] || [ -n "$CIDADE_PACOTE" ] || echo "  No primeiro acesso ao painel do presidente, escolha a cidade: os vereadores vêm do TSE."
 echo "  Transcrição, IA, videoconferência e internet continuam instalando em segundo plano: acompanhe com  sudo legis estado"
