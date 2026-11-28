@@ -71,7 +71,7 @@ EOF
 fi
 if [ -n "$MODELO_ARQ" ]; then   # atualização ou modelo novo: o servidor só aplica o modelo uma vez por banco
   sed -i '/^LEGIS_MODELO=/d' "$ENVF"; printf 'LEGIS_MODELO=%s\n' "$MODELO_ARQ" >> "$ENVF"
-  grep -q '^LEGIS_NOME=' "$ENVF" || printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"
+  sed -i '/^LEGIS_NOME=/d' "$ENVF"; printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"   # pacote de outra Câmara: o nome é o dela
   if [ -n "$TLS_EXTRAS" ]; then   # nomes do certificado pedidos no modelo, sem repetir os que já estão
     python3 - "$ENVF" "$TLS_EXTRAS" <<'PY'
 import sys
@@ -101,6 +101,27 @@ if [ -n "$UF" ] && [ -n "$MUNICIPIO" ] && [ -f "$DADOS/legis.db" ] && [ -f "$DAD
   mv "$DADOS/legis.db" "$ANTES"
   rm -f "$DADOS/legis.db-wal" "$DADOS/legis.db-shm"
   echo "LEGIS: o banco de exemplo foi guardado em $ANTES"
+fi
+# Pacote de uma Câmara instalado numa máquina que já tinha o LEGIS de OUTRA cidade (ex.: um teste com Arame):
+# o banco antigo é guardado inteiro ao lado e a Câmara nova começa com os dados dela (não mistura as duas)
+if [ -n "$MODELO_ARQ" ] && [ -n "$MUNICIPIO" ] && [ -f "$DADOS/legis.db" ] && [ ! -f "$DADOS/.sem-municipio" ]; then
+  ANTIGA=$(python3 - "$DADOS/legis.db" "$MUNICIPIO" "$UF" <<'PY2' 2>/dev/null || true
+import json, sqlite3, sys, unicodedata
+def n(t): return "".join(c for c in unicodedata.normalize("NFD", t or "") if unicodedata.category(c) != "Mn").lower().strip()
+linha = sqlite3.connect(sys.argv[1]).execute("select json from estado where id=1").fetchone()
+casa = (json.loads(linha[0]).get("casa") or {}) if linha else {}
+mun, uf = casa.get("municipio") or "", casa.get("uf") or ""
+if mun and (n(mun) != n(sys.argv[2]) or (uf and n(uf) != n(sys.argv[3]))):
+    print(f"{mun}/{uf.upper()}")
+PY2
+)
+  if [ -n "$ANTIGA" ]; then
+    if [ -d /run/systemd/system ]; then systemctl stop legis.service || true; fi
+    ANTES="$DADOS/legis.db.$(printf %s "$ANTIGA" | tr -c 'A-Za-z0-9' '-')$(date +%Y%m%d%H%M%S)"
+    mv "$DADOS/legis.db" "$ANTES"
+    rm -f "$DADOS/legis.db-wal" "$DADOS/legis.db-shm" "$DADOS/.portal-importado"
+    echo "LEGIS: esta máquina tinha o LEGIS de $ANTIGA; o banco dela foi guardado em $ANTES"
+  fi
 fi
 EMBUTIDOS=/usr/share/legis/cidade/dados.json   # só no pacote personalizado de uma Câmara
 if [ -n "$UF" ] && [ -n "$MUNICIPIO" ] && [ ! -f "$DADOS/legis.db" ]; then
