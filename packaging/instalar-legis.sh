@@ -221,8 +221,17 @@ fi
 TS_AUTHKEY="${TS_AUTHKEY:-}"
 
 # ---- pacote .deb: o do lado deste script, DEB=…, ou a última versão publicada (com o SHA-256 conferido)
-if [ -z "${DEB:-}" ]; then
+VOLTAR=()   # voltar para uma versão mais antiga só quando a pessoa escolheu o pacote (DEB=…)
+if [ -n "${DEB:-}" ]; then
+  VOLTAR=(--allow-downgrades)
+else
   DEB=$(ls -t "$AQUI"/legis*_all.deb 2>/dev/null | head -1 || true)   # legis_… ou o pacote de uma Câmara (legis-tuntum_…)
+  # pacote esquecido ao lado do instalador, mais antigo que o instalado: ignora e baixa a última versão
+  INSTALADA=$(dpkg-query -W -f='${Version}' legis 2>/dev/null || true)
+  if [ -n "$DEB" ] && [ -n "$INSTALADA" ] && dpkg --compare-versions "$(dpkg-deb -f "$DEB" Version 2>/dev/null || echo 0)" lt "$INSTALADA"; then
+    echo "  Ignorando $(basename "$DEB"): é mais antigo que o LEGIS instalado ($INSTALADA)."
+    DEB=""
+  fi
 fi
 if [ -z "$DEB" ]; then
   echo "Baixando a última versão do LEGIS..."
@@ -329,7 +338,7 @@ EXTRAS=(avahi-daemon python3-venv certbot)
 echo "Instalando o LEGIS e ${EXTRAS[*]} (alguns minutos)..."
 REINSTALAR=()   # mesma versão já instalada: roda a configuração de novo (rodar o instalador outra vez conserta)
 [ "$(dpkg-query -W -f='${Version}' "$(dpkg-deb -f "$DEB" Package)" 2>/dev/null)" = "$(dpkg-deb -f "$DEB" Version)" ] && REINSTALAR=(--reinstall)
-apt-get install -y -q --allow-downgrades --no-install-recommends "${REINSTALAR[@]}" "$DEB" "${EXTRAS[@]}" 2>&1 | grep -vE "^(Selecting|Preparing|Unpacking|Setting up|Processing|\(Reading)" || true
+apt-get install -y -q --no-install-recommends "${VOLTAR[@]}" "${REINSTALAR[@]}" "$DEB" "${EXTRAS[@]}" 2>&1 | grep -vE "^(Selecting|Preparing|Unpacking|Setting up|Processing|\(Reading)" || true
 dpkg -s legis 2>/dev/null | grep -q '^Status: install ok installed' || { echo "A instalação do pacote falhou (veja as mensagens acima)."; exit 1; }
 # a versão instalada tem de ser a do pacote baixado (antes, uma recusa do apt passava como "instalado")
 [ "$(dpkg-query -W -f='${Version}' legis 2>/dev/null)" = "$(dpkg-deb -f "$DEB" Version)" ] || {
