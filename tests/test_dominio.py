@@ -120,5 +120,33 @@ class Comando(unittest.TestCase):
             self.assertIn("domínio inesperado", r.stdout + r.stderr)
 
 
+class Pins(unittest.TestCase):
+    """PINs ainda iniciais (os que o Controle mostra ao admin no guia): quem trocou some da lista."""
+
+    def rodar(self, d, estado, pin_env):
+        import json, sqlite3
+        db = sqlite3.connect(f"{d}/legis.db")
+        db.execute("create table estado (id integer primary key, json text)")
+        db.execute("insert into estado values (1, ?)", (json.dumps(estado),))
+        db.commit(); db.close()
+        Path(f"{d}/legis.env").write_text(f"PIN_PRESIDENTE={pin_env}\n")
+        legis = Path(__file__).resolve().parent.parent / "packaging/deb/raiz/usr/sbin/legis"
+        r = subprocess.run(["bash", "-c", f'source <(sed "/^case /,\\$d" "{legis}"); DADOS={d}; ENVF={d}/legis.env; pins_iniciais'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_so_os_que_ainda_nao_trocaram(self):
+        estado = {"parls": [{"id": "a", "nome": "Ana"}, {"id": "b", "nome": "Bruno"}],
+                  "_pinsIniciais": {"b": "4821"}, "_pinPresidente": ""}
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.rodar(d, estado, "21629367"),
+                             {"presidente": "21629367", "vereadores": [{"nome": "Bruno", "pin": "4821"}]})
+        estado["_pinPresidente"] = "hash-do-novo"                                 # presidente trocou
+        estado["_pinsIniciais"] = {}
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.rodar(d, estado, "21629367"), {"presidente": "", "vereadores": []})
+
+
 if __name__ == "__main__":
     unittest.main()

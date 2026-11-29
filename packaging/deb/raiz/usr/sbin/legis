@@ -71,6 +71,31 @@ dominio_ip() {   # o nome passa a apontar para o IP atual desta máquina (só ma
   printf '%s' "$ip" > "$DADOS/.dominio-ip"
   echo "$(nome_dominio).$DOMINIO_ZONA → $ip"
 }
+pins_iniciais() {   # JSON com os PINs que ainda são os iniciais (presidente e vereadores); trocado = some da lista
+  [ -f "$DADOS/legis.db" ] || return 1
+  python3 - "$DADOS/legis.db" "$(le PIN_PRESIDENTE "$ENVF")" <<'PY'
+import json, sqlite3, sys
+c = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+linha = c.execute("select json from estado where id = 1").fetchone()
+S = json.loads(linha[0]) if linha else {}
+presidente = "" if S.get("_pinPresidente") else (sys.argv[2] or S.get("_pinInicialPresidente") or "")
+nomes = {p.get("id"): p.get("nome", "") for p in S.get("parls", [])}
+vereadores = sorted(({"nome": nomes[pid], "pin": str(pin)} for pid, pin in (S.get("_pinsIniciais") or {}).items()
+                     if pid in nomes), key=lambda v: v["nome"])
+print(json.dumps({"presidente": str(presidente), "vereadores": vereadores}))
+PY
+}
+pins_enviar() {   # manda ao Controle (só o admin vê) os PINs ainda iniciais; só quando a lista muda
+  [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "$(le LEGIS_DOMINIO "$ENVF")" != 0 ] || return 0
+  [ -s "$TOKEN_DOMINIO" ] || return 0
+  local pins marca
+  pins=$(pins_iniciais) || return 0
+  marca=$(printf '%s' "$pins" | sha256sum | cut -d' ' -f1)
+  [ "$marca" != "$(cat "$DADOS/.pins-enviados" 2>/dev/null || true)" ] || return 0
+  controle pins "$(python3 -c 'import json,sys; d=json.loads(sys.argv[3]); d.update(nome=sys.argv[1], token=sys.argv[2]); print(json.dumps(d))' \
+    "$(nome_dominio)" "$(cat "$TOKEN_DOMINIO")" "$pins")" >/dev/null || return 0
+  printf '%s' "$marca" > "$DADOS/.pins-enviados"
+}
 acme_hook() {   # chamado pelo certbot: publica (ou limpa) o desafio DNS deste nome
   local nome; nome=$(nome_dominio)
   [ "${CERTBOT_DOMAIN:-}" = "$nome.$DOMINIO_ZONA" ] || { echo "domínio inesperado: ${CERTBOT_DOMAIN:-}"; return 1; }
@@ -251,6 +276,7 @@ extras() {
   rm -rf "$marcas"
   if [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "$(le LEGIS_DOMINIO "$ENVF")" != 0 ]; then
     ( dominio ) 2>&1 | sed -u 's/^/[endereço] /' || true
+    pins_enviar || true   # PINs iniciais no Controle (só o admin vê), para o guia de instalação
   fi
   if [ -f "$DADOS/.tailscale-chave" ]; then
     if command -v docker >/dev/null; then
@@ -333,7 +359,8 @@ case "${1:-estado}" in
     runuser -u legis -- env PARLATORIO_BANCO="$DADOS/legis.db" TRANSCRICAO=0 python3 "$APP/scripts/tse_eleitos.py" "$2" "$3" "$DADOS/legis.db"
     reiniciar ;;
   dominio)
-    if [ "${2:-}" = "--ip" ]; then root dominio; dominio_ip; else dominio; fi ;;
+    r=0; if [ "${2:-}" = "--ip" ]; then root dominio; dominio_ip || r=1; else dominio || r=1; fi
+    pins_enviar || true; exit "$r" ;;
   _acme) root _acme; case "${2:-}" in auth|limpar) acme_hook "$2" ;; instalar) acme_instalar ;; esac ;;
   ajuda|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "Comando desconhecido: $1 (legis ajuda)"; exit 1 ;;
