@@ -350,10 +350,19 @@ echo "${VERDE}${NEGRITO}✔ LEGIS instalado em $(( ($(date +%s) - INICIO) / 60 )
 P_HTTPS=$(grep -E '^PORTA_HTTPS=' /etc/legis/legis.env 2>/dev/null | cut -d= -f2-); P_HTTP=$(grep -E '^PORTA=' /etc/legis/legis.env 2>/dev/null | cut -d= -f2-)
 SUF=""; [ "${P_HTTPS:-443}" = 443 ] || SUF=":$P_HTTPS"
 HSUF=""; [ "${P_HTTP:-80}" = 80 ] || HSUF=":$P_HTTP"
+# endereço com cadeado (certificado Let's Encrypt tirado em segundo plano): nenhum aparelho instala nada
+L_NOME=$(grep -E '^LEGIS_NOME=' /etc/legis/legis.env 2>/dev/null | tail -1 | cut -d= -f2-)
+L_DOM=$(grep -E '^LEGIS_DOMINIO=' /etc/legis/legis.env 2>/dev/null | tail -1 | cut -d= -f2-)
 echo
-echo "  ${NEGRITO}Abra no navegador:  https://$IP$SUF${FIM}   (também https://$NOME.local$SUF)"
-echo "  1º acesso em cada aparelho:  http://$IP$HSUF/certificado"
-echo
-echo "  Certificado dos aparelhos sem internet (pendrive): sudo legis certificado"
+if [ -n "$L_NOME" ] && [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "${L_DOM:-1}" != 0 ]; then
+  echo "  ${NEGRITO}Abra no navegador:  https://$L_NOME.local.aggillintelligence.com.br$SUF${FIM}"
+  echo "  Com cadeado em qualquer celular ou computador da rede da Câmara: nenhum aparelho precisa instalar nada."
+  echo "  (fica pronto em uns 2 minutos; antes disso, ou sem internet: https://$IP$SUF)"
+else
+  echo "  ${NEGRITO}Abra no navegador:  https://$IP$SUF${FIM}   (também https://$NOME.local$SUF)"
+  echo "  1º acesso em cada aparelho:  http://$IP$HSUF/certificado"
+  echo
+  echo "  Certificado dos aparelhos sem internet (pendrive): sudo legis certificado"
+fi
 [ -n "$MUNICIPIO" ] || [ -n "$CIDADE_PACOTE" ] || echo "  No primeiro acesso ao painel do presidente, escolha a cidade: os vereadores vêm do TSE."
 echo "  Transcrição, IA, videoconferência e internet continuam instalando em segundo plano: acompanhe com  sudo legis estado"

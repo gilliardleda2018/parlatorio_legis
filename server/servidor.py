@@ -3768,18 +3768,24 @@ class Manipulador(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(dados)
 
+    def _destino_publico(self) -> str:
+        """https://<nome público>[:porta] quando o certificado público existe e o aparelho NÃO está nele; senão ""."""
+        nome = (os.environ.get("TLS_PUBLICO_NOME") or "").strip().lower()
+        if not nome or not re.fullmatch(r"[a-z0-9.-]+", nome) or not Path(os.environ.get("TLS_PUBLICO_CERT") or "/-").is_file():
+            return ""
+        host = (self.headers.get("Host") or "").strip().lower()
+        host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host   # IPv6 ([::1]:443) fica como está
+        if host == nome:
+            return ""
+        return nome + ("" if PORTA_HTTPS == 443 else f":{PORTA_HTTPS}")
+
     def _levar_ao_nome_publico(self, dados: bytes) -> bytes:
         """Aberto pelo IP (ou pelo .local), o navegador mostra "Não seguro": o certificado válido é só do nome público.
         A página tenta o nome público e, se este aparelho o alcança (DNS da rede responde), vai para lá na mesma
         página; se não alcança (sem internet, DNS bloqueado), fica no IP como sempre."""
-        nome = (os.environ.get("TLS_PUBLICO_NOME") or "").strip().lower()
-        if not nome or not re.fullmatch(r"[a-z0-9.-]+", nome) or not Path(os.environ.get("TLS_PUBLICO_CERT") or "/-").is_file():
+        destino = self._destino_publico()
+        if not destino:
             return dados
-        host = (self.headers.get("Host") or "").strip().lower()
-        host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host   # IPv6 ([::1]:443) fica como está
-        if host == nome:
-            return dados
-        destino = nome + ("" if PORTA_HTTPS == 443 else f":{PORTA_HTTPS}")
         script = ('<script>(function(){var d="https://' + destino + '";if(!window.fetch||!window.AbortController)return;'
                   'var c=new AbortController();setTimeout(function(){c.abort()},3000);'
                   'fetch(d+"/marca/legis-icone.png?ip-para-nome",{mode:"no-cors",cache:"no-store",signal:c.signal})'
@@ -4512,6 +4518,10 @@ class Manipulador(BaseHTTPRequestHandler):
             nome = str((S.get("casa") or {}).get("nome") or "Câmara Municipal")
         quer_pagina = "text/html" in (self.headers.get("Accept") or "")
         if caminho == "/certificado" and quer_pagina:
+            publico = self._destino_publico()
+            if publico and "local=1" not in (urlparse(self.path).query or ""):   # com cadeado: nada para instalar
+                return self._enviar(200, certificado_mod.pagina_publica("https://" + publico), "text/html; charset=utf-8",
+                                    {"Cache-Control": "no-store"})
             return self._enviar(200, certificado_mod.pagina(url, nome), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
         if caminho == "/certificado/windows.cmd":
             return self._enviar(200, certificado_mod.windows_cmd(dados, url), "application/octet-stream",

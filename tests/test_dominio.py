@@ -97,6 +97,31 @@ class PeloIp(unittest.TestCase):
             finally:
                 srv.parar()
 
+    def test_certificado_com_cadeado_nao_pede_instalar(self):
+        import urllib.request
+        def cert(srv, host, extra=""):
+            req = urllib.request.Request(srv.base + "/certificado" + extra, headers={"Host": host, "Accept": "text/html"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.read().decode()
+        with tempfile.TemporaryDirectory() as d:
+            crt = Path(d) / "publico.crt"
+            crt.write_text("x")
+            https = porta_livre()
+            srv = Servidor(HTTPS="auto", TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt), PORTA_HTTPS=str(https))
+            try:
+                pagina = cert(srv, "192.168.0.6")
+                self.assertIn("Não precisa instalar nada", pagina)
+                self.assertIn(f"https://{NOME}:{https}/", pagina)
+                self.assertNotIn("Não precisa instalar nada", cert(srv, "192.168.0.6", "?local=1"))   # sem internet
+            finally:
+                srv.parar()
+            crt.unlink()
+            srv = Servidor(HTTPS="auto", TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt), PORTA_HTTPS=str(porta_livre()))
+            try:
+                self.assertNotIn("Não precisa instalar nada", cert(srv, "192.168.0.6"))      # certificado ainda não saiu
+            finally:
+                srv.parar()
+
     def test_porta_https_diferente_vai_no_destino(self):
         with tempfile.TemporaryDirectory() as d:
             crt = Path(d) / "publico.crt"

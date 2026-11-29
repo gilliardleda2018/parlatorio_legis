@@ -154,7 +154,7 @@ resumo() {
  LEGIS — Sistema de Gestão Parlamentar
  ------------------------------------------------------------------
  Abrir o LEGIS:   $( pub=$(le TLS_PUBLICO_NOME "$ENVF"); [ -n "$pub" ] && echo "https://$pub$suf   (certificado válido; também https://$ip$suf)" || echo "https://$ip$suf   (rede da Câmara; também https://$(hostname).local$suf)")
- 1º acesso:       http://$ip$hsuf/certificado   (em cada aparelho: instala o certificado e abre o LEGIS)
+ 1º acesso:       $( [ -n "$(le TLS_PUBLICO_NOME "$ENVF")" ] && echo "nada a instalar nos aparelhos (endereço com cadeado acima)" || echo "http://$ip$hsuf/certificado   (em cada aparelho: instala o certificado e abre o LEGIS)")
  Internet:        ${url:-não publicado (sudo dpkg-reconfigure legis, com a chave do Tailscale)}
  Presidente:      /presidente — PIN inicial: ${pin:-?} (troque no primeiro acesso)
  Vereadores:      /parlamentar — PIN inicial de cada um em Plenário → PINs iniciais (troca obrigatória)
