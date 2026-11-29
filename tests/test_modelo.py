@@ -264,5 +264,42 @@ class ModeloDeOutraCidade(unittest.TestCase):
             self.assertIn(f"MODELO_ARQ={etc}/modelo/camara.json", r.stdout, r.stderr)
 
 
+class TrocaDeNome(unittest.TestCase):
+    """Máquina de teste que troca de cidade e volta: o token de cada nome fica guardado."""
+
+    def rodar(self, etc, dados, nome):
+        texto = (RAIZ / "packaging/deb/DEBIAN/postinst").read_text()
+        ini = texto.index("NOME_ANTES=$(grep")
+        fim = texto.index("\nfi\n", texto.index("o endereço com cadeado será o do nome novo", ini)) + 4
+        return subprocess.run(["bash", "-c", f"set -e; ETC={etc} DADOS={dados} ENVF={etc}/legis.env NOME={nome}\n{texto[ini:fim]}"],
+                              capture_output=True, text=True)
+
+    def test_ida_e_volta(self):
+        with tempfile.TemporaryDirectory() as etc, tempfile.TemporaryDirectory() as dados:
+            e = Path(etc)
+            (e / "legis.env").write_text("LEGIS_NOME=arame\nTLS_PUBLICO_NOME=arame.local.x\n")
+            (e / "dominio.token").write_text("token-arame")
+            r = self.rodar(etc, dados, "tuntum")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse((e / "dominio.token").exists())
+            self.assertEqual((e / "dominio.token.arame").read_text(), "token-arame")
+            self.assertIn("LEGIS_NOME=tuntum", (e / "legis.env").read_text())
+            self.assertNotIn("TLS_PUBLICO_NOME", (e / "legis.env").read_text())
+            (e / "dominio.token").write_text("token-tuntum")
+            r = self.rodar(etc, dados, "arame")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((e / "dominio.token").read_text(), "token-arame")
+            self.assertEqual((e / "dominio.token.tuntum").read_text(), "token-tuntum")
+            self.assertFalse((e / "dominio.token.arame").exists())
+
+    def test_mesmo_nome_nao_mexe(self):
+        with tempfile.TemporaryDirectory() as etc, tempfile.TemporaryDirectory() as dados:
+            e = Path(etc)
+            (e / "legis.env").write_text("LEGIS_NOME=arame\n")
+            (e / "dominio.token").write_text("token-arame")
+            self.assertEqual(self.rodar(etc, dados, "arame").returncode, 0)
+            self.assertEqual((e / "dominio.token").read_text(), "token-arame")
+
+
 if __name__ == "__main__":
     unittest.main()
