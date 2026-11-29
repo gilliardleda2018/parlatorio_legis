@@ -51,16 +51,23 @@ class Validacao(unittest.TestCase):
     def test_modelos_do_repositorio(self):
         for arq in (RAIZ / "cidades").glob("*/camara.json"):
             modelo_cidade.ler(arq)   # todos válidos
-        self.assertTrue(modelo_cidade.ler(RAIZ / "cidades/tuntum/camara.json")["congelada"])
+        self.assertFalse(modelo_cidade.ler(RAIZ / "cidades/tuntum/camara.json")["congelada"])
         self.assertFalse(modelo_cidade.ler(RAIZ / "cidades/modelo/camara.json")["congelada"])
+        # o recurso continua valendo para quem quiser congelar uma Câmara de propósito
+        with tempfile.TemporaryDirectory() as d:
+            m = json.loads((RAIZ / "cidades/tuntum/camara.json").read_text())
+            m["congelada"] = True
+            (Path(d) / "camara.json").write_text(json.dumps(m))
+            self.assertTrue(modelo_cidade.ler(Path(d) / "camara.json")["congelada"])
 
 
 class FerramentaDoPacote(unittest.TestCase):
     def roda(self, *args):
         return subprocess.run([sys.executable, str(RAIZ / "packaging/modelo.py"), *args], capture_output=True, text=True)
 
-    def test_tuntum_congelada(self):
-        self.assertEqual(self.roda("congelada", "tuntum").returncode, 0)
+    def test_nenhuma_camara_do_repositorio_congelada(self):
+        # todas acompanham as versões novas do LEGIS (Tuntum foi descongelada em 29/11/2026)
+        self.assertEqual(self.roda("congelada", "tuntum").returncode, 1)
         self.assertEqual(self.roda("congelada", "arame").returncode, 1)
 
     def test_variaveis_com_apostrofo_vao_inteiras_para_o_bash(self):

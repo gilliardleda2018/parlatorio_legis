@@ -7,7 +7,7 @@ virtual e sessão remota. A instalação não pergunta nada.
 | Pasta | O que é |
 |---|---|
 | `modelo/` | Ponto de partida. Copie para criar uma cidade nova. |
-| `tuntum/` | Câmara Municipal de Tuntum (MA). Pacote já em uso e **congelado**: as versões novas do LEGIS não regeneram o pacote dela sozinhas. |
+| `tuntum/` | Câmara Municipal de Tuntum (MA). Regenerada a cada versão nova do LEGIS, como as outras Câmaras. |
 
 ## Uma cidade nova em 3 passos
 
