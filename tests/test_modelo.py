@@ -189,20 +189,21 @@ class Scripts(unittest.TestCase):
 class BancoDeOutraCidade(unittest.TestCase):
     """Pacote de uma Câmara (só com dados.json, sem modelo) numa máquina que tinha o LEGIS de outra cidade."""
 
-    def rodar(self, d, municipio):
+    def rodar(self, d, municipio, nome="arame"):
         texto = (RAIZ / "packaging/deb/DEBIAN/postinst").read_text()
         ini = texto.index("# Pacote de uma Câmara instalado")
         fim = texto.index("\nfi\n", texto.index("tinha o LEGIS de $ANTIGA", ini)) + 4
         bloco = texto[ini:fim].replace("/usr/share/legis/cidade/dados.json", f"{d}/dados.json")
         (Path(d) / "dados.json").write_text("{}")
-        return subprocess.run(["bash", "-c", f"DADOS={d} MODELO_ARQ='' UF=ma MUNICIPIO='{municipio}'\n{bloco}"],
+        return subprocess.run(["bash", "-c", f"DADOS={d} MODELO_ARQ='' UF=ma MUNICIPIO='{municipio}' NOME={nome}\n{bloco}"],
                               capture_output=True, text=True)
 
-    def banco(self, d, municipio):
+    def banco(self, d, municipio, modelo=None):
         import sqlite3
         c = sqlite3.connect(f"{d}/legis.db")
         c.execute("create table estado(id integer primary key, json text)")
-        c.execute("insert into estado values(1, ?)", (json.dumps({"casa": {"municipio": municipio, "uf": "ma"}}),))
+        c.execute("insert into estado values(1, ?)", (json.dumps({"casa": {"municipio": municipio, "uf": "ma"},
+                                                     **({"_modelo": {"nome": modelo}} if modelo else {})}),))
         c.commit(); c.close()
 
     def test_arame_sobre_barra_do_corda(self):
@@ -218,6 +219,49 @@ class BancoDeOutraCidade(unittest.TestCase):
             self.banco(d, "Arame")
             self.rodar(d, "Arame")
             self.assertTrue((Path(d) / "legis.db").exists())
+
+    def test_arame_com_o_modelo_de_barra_do_corda(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.banco(d, "Arame", modelo="barra-do-corda")
+            r = self.rodar(d, "Arame")
+            self.assertIn("com o modelo de barra-do-corda", r.stdout, r.stderr)
+            self.assertFalse((Path(d) / "legis.db").exists())
+
+
+class ModeloDeOutraCidade(unittest.TestCase):
+    """/etc/legis/modelo deixado por um teste de outra cidade não vale para o pacote desta Câmara."""
+
+    def rodar(self, etc, municipio, uf="ma"):
+        texto = (RAIZ / "packaging/deb/DEBIAN/postinst").read_text()
+        ini = texto.index("modelo_cidade_de() {")
+        fim = texto.index("\n", texto.index("[ -n \"$MODELO_ARQ\" ] || sed", ini)) + 1
+        bloco = texto[ini:fim].replace("/usr/share/legis/cidade/modelo.json", f"{etc}/nao-existe.json")
+        return subprocess.run(["bash", "-c", f"set -e; APP={RAIZ} ETC={etc} ENVF={etc}/legis.env UF={uf} "
+                               f"MUNICIPIO='{municipio}'\n{bloco}\necho \"MODELO_ARQ=$MODELO_ARQ\""],
+                              capture_output=True, text=True)
+
+    def preparar(self, etc):
+        (Path(etc) / "modelo").mkdir()
+        (Path(etc) / "modelo/camara.json").write_text(json.dumps({"uf": "ma", "municipio": "Barra do Corda"}))
+        (Path(etc) / "legis.env").write_text("LEGIS_NOME=arame\nLEGIS_MODELO=/etc/legis/modelo/camara.json\n")
+
+    def test_outra_cidade_guardado(self):
+        with tempfile.TemporaryDirectory() as etc:
+            self.preparar(etc)
+            r = self.rodar(etc, "Arame")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("modelo de Barra do Corda/MA", r.stdout)
+            self.assertIn("MODELO_ARQ=\n", r.stdout)
+            self.assertFalse((Path(etc) / "modelo").exists())
+            self.assertTrue(list(Path(etc).glob("modelo.Barra-do-Corda-MA*/camara.json")))
+            self.assertNotIn("LEGIS_MODELO", (Path(etc) / "legis.env").read_text())
+
+    def test_mesma_cidade_vale(self):
+        with tempfile.TemporaryDirectory() as etc:
+            self.preparar(etc)
+            r = self.rodar(etc, "Barra do Corda")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(f"MODELO_ARQ={etc}/modelo/camara.json", r.stdout, r.stderr)
 
 
 if __name__ == "__main__":
