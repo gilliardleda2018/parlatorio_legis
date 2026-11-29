@@ -100,7 +100,7 @@ set -e
 db_set legis/uf $(aspas "$(echo "$UF_OK" | tr 'A-Z' 'a-z')")
 db_set legis/municipio $(aspas "$MUN_OK")
 db_set legis/nome $(aspas "$SLUG")
-${YT_LINK:+db_set legis/youtube_link $(aspas "$YT_LINK")}
+db_set legis/youtube_link $(aspas "${YT_LINK:-}")
 ${M_RADIO:+db_set legis/radio $M_RADIO}
 ${M_JITSI:+db_set legis/jitsi $M_JITSI}
 ${M_TRANSCRICAO:+db_set legis/transcricao $M_TRANSCRICAO}

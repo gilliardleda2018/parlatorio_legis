@@ -101,6 +101,8 @@ fi
 NOME_ANTES=$(grep -E '^LEGIS_NOME=' "$ENVF" | tail -1 | cut -d= -f2-)
 if [ -n "$NOME" ] && [ "$NOME_ANTES" != "$NOME" ]; then
   sed -i '/^LEGIS_NOME=/d; /^TLS_PUBLICO_NOME=/d; /^TLS_PUBLICO_CERT=/d; /^TLS_PUBLICO_KEY=/d' "$ENVF"
+  # canal do YouTube é da Câmara: o da cidade anterior não passa para a nova
+  [ -n "$NOME_ANTES" ] && sed -i '/^LEGIS_YOUTUBE_\(CHAVE\|LINK\)=/d' "$ENVF"
   printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"
   if [ -n "$NOME_ANTES" ]; then
     # o token de cada nome fica guardado nesta máquina: voltar para uma cidade já instalada aqui (ex.: Arame →
