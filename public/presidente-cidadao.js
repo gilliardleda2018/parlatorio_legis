@@ -10,13 +10,13 @@
     const r = await (await apiGet('/api/pauta-cidada')).json().catch(() => null);
     if (!r) return;
     $('pcTelao').checked = !!r.telao;
-    const pend = r.itens.reduce((n, m) => n + m.moderacao.filter(o => o.situacao === 'pendente').length, 0);
+    const pend = r.itens.reduce((n, m) => n + (m.moderacao || []).filter(o => o.situacao === 'pendente').length, 0);
     $('pcEstado').innerHTML = pend ? `<span class="chip ambar">${pend} aguardando</span>` : '';
     el.innerHTML = r.itens.length ? r.itens.map(m => `<div class="contrib" style="margin-top:8px">
         <b>${esc(m.numero)}</b> <span class="suave">${esc(m.ementa)}</span>
         <div style="margin:4px 0"><span class="chip sim" title="Publicadas (aprovadas)">publicado: ${placarTxt(m.placar)}</span>
           <span class="chip" title="Inclui as que aguardam moderação">recebido: ${placarTxt(m.placarTotal)}</span>${m.aberto ? '' : ' <small class="suave">(não recebe mais opiniões)</small>'}</div>
-        ${m.moderacao.filter(o => o.situacao !== 'recusado').map(o => `<div style="border-left:3px solid var(--linha);padding:4px 0 4px 10px;margin-top:6px">
+        ${(m.moderacao || []).filter(o => o.situacao !== 'recusado').map(o => `<div style="border-left:3px solid var(--linha);padding:4px 0 4px 10px;margin-top:6px">
           <span class="chip ${o.situacao === 'pendente' ? 'ambar' : 'sim'}">${o.situacao}</span> ${ICONE[o.posicao]} <b>${esc(o.nome)}</b> (${NOME[o.posicao]})
           <small class="suave">${esc(o.email)}${o.bairro ? ' · ' + esc(o.bairro) : ''}</small>
           <div style="white-space:pre-wrap;font-size:14px;margin:2px 0">${esc(o.texto)}</div>

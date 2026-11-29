@@ -143,6 +143,49 @@ class Drivers(unittest.TestCase):
             self.assertTrue(p["driver"] in mesa.ENVIOS or p["driver"] == "simulado", nome)
 
 
+class ReleUsb(unittest.TestCase):
+    """Mesa analógica: módulo LCUS na porta serial; aqui um pseudo-terminal faz o papel do módulo."""
+
+    def enviar(self, cfg, canais):
+        import os, pty
+        mestre, escravo = pty.openpty()
+        try:
+            from unittest.mock import patch
+            with patch.object(mesa, "porta_serial", lambda _cfg: os.ttyname(escravo)):   # o módulo é o pseudo-terminal
+                mesa._usb_rele(cfg, canais, "")
+            dados = b""
+            while len(dados) < 4 * len(canais):
+                dados += os.read(mestre, 64)
+            return dados
+        finally:
+            os.close(mestre)
+            os.close(escravo)
+
+    def test_quadro_lcus(self):
+        self.assertEqual(mesa.lcus_quadro(1, True), bytes([0xA0, 0x01, 0x01, 0xA2]))
+        self.assertEqual(mesa.lcus_quadro(16, False), bytes([0xA0, 0x10, 0x00, 0xB0]))
+        for canal in (0, 17):
+            with self.assertRaises(ValueError):
+                mesa.lcus_quadro(canal, True)
+
+    def test_contato_na_e_nf(self):
+        import os, pty
+        # relé em série (valorAberto 1): abrir o microfone liga o relé
+        self.assertEqual(self.enviar({"valorAberto": 1, "valorFechado": 0}, {3: True, 4: False}),
+                         mesa.lcus_quadro(3, True) + mesa.lcus_quadro(4, False))
+        # padrão do modelo (valorAberto 0, pinos 2 e 3 em curto): abrir o microfone desliga o relé
+        self.assertEqual(self.enviar({"valorAberto": 0, "valorFechado": 1}, {3: True, 4: False}),
+                         mesa.lcus_quadro(3, False) + mesa.lcus_quadro(4, True))
+
+    def test_porta_invalida_e_ausente(self):
+        with self.assertRaises(ValueError):
+            mesa.porta_serial({"serial": "/etc/passwd"})
+        import glob
+        if not glob.glob("/dev/serial/by-id/*") and not glob.glob("/dev/ttyUSB*") and not glob.glob("/dev/ttyACM*"):
+            with self.assertRaisesRegex(FileNotFoundError, "não encontrado"):
+                mesa.porta_serial({"serial": "auto"})
+
+
 class ConfiguracaoNoPainel(TesteComServidor):
     def test_salvar_valida_cada_modelo(self):
         s, P = self.s, self.P
@@ -154,6 +197,14 @@ class ConfiguracaoNoPainel(TesteComServidor):
         self.erro(s.acao(P, "mesaSalvar", cfg={"driver": "http", "url": "file:///etc/passwd"}), 400)
         self.erro(s.acao(P, "mesaSalvar", cfg={"driver": "allenheath_sq", "host": "10.0.0.9", "midiCanal": 17}), 400)
         self.assertIn("wing", s.estado()["mesaPresets"])
+        # mesa analógica com relés USB: não pede IP; porta e ligação do relé conferidas
+        self.assertEqual(s.acao(P, "mesaSalvar", cfg={"driver": "usb_rele", "modelo": "usb_rele", "serial": "auto",
+                                                       "valorAberto": 1, "valorFechado": 0})["ok"], True)
+        self.assertEqual((mesa.PRESETS["usb_rele"]["valorAberto"], mesa.PRESETS["usb_rele"]["valorFechado"]), (0, 1))
+        self.assertEqual(s.acao(P, "mesaSalvar", cfg={"driver": "usb_rele", "modelo": "usb_rele", "serial": "/dev/ttyUSB0",
+                                                       "valorAberto": 0, "valorFechado": 1})["ok"], True)
+        self.erro(s.acao(P, "mesaSalvar", cfg={"driver": "usb_rele", "serial": "/etc/shadow"}), 400, "Porta USB")
+        self.erro(s.acao(P, "mesaSalvar", cfg={"driver": "usb_rele", "valorAberto": 1, "valorFechado": 1}), 400)
         s.acao(P, "mesaSalvar", cfg={"driver": "simulado", "modelo": ""})
 
 

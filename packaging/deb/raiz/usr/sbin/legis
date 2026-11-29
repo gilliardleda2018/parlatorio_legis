@@ -116,9 +116,15 @@ dominio() {
   command -v certbot >/dev/null || apt-get install -y -q --no-install-recommends certbot >/dev/null
   local nome fqdn; nome=$(nome_dominio); fqdn="$nome.$DOMINIO_ZONA"
   dominio_ip --forcar || return 1
-  if [ ! -s "$DADOS/tls/publico.crt" ] || ! openssl x509 -in "$DADOS/tls/publico.crt" -noout -checkend 2592000 >/dev/null 2>&1; then
+  # chave RSA: a cadeia termina na ISRG Root X1, que os celulares antigos (Android 7.1+, iOS 10+) conhecem; a ECDSA
+  # termina na ISRG Root X2, que muitos Androids dos vereadores ainda não têm. Certificado ECDSA de antes: troca já.
+  local trocar=() ; if [ -s "$DADOS/tls/publico.crt" ] && ! openssl x509 -in "$DADOS/tls/publico.crt" -noout -text 2>/dev/null | grep -q 'rsaEncryption'; then
+    trocar=(--force-renewal); echo "Trocando o certificado de $fqdn por um RSA (aceito pelos celulares antigos)..."
+  fi
+  if [ "${#trocar[@]}" -gt 0 ] || [ ! -s "$DADOS/tls/publico.crt" ] || ! openssl x509 -in "$DADOS/tls/publico.crt" -noout -checkend 2592000 >/dev/null 2>&1; then
     echo "Tirando o certificado de $fqdn (Let's Encrypt, cerca de 1 minuto)..."
-    certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
+    certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring "${trocar[@]}" \
+      --key-type rsa --rsa-key-size 2048 --cert-name "$fqdn" \
       --manual --preferred-challenges dns -d "$fqdn" \
       --manual-auth-hook "/usr/sbin/legis _acme auth" --manual-cleanup-hook "/usr/sbin/legis _acme limpar" \
       --deploy-hook "/usr/sbin/legis _acme instalar" >/dev/null || { echo "O certificado não saiu (veja /var/log/letsencrypt/letsencrypt.log)"; return 1; }

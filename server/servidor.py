@@ -63,7 +63,7 @@ import integridade
 import modelo_cidade
 import tramitacao
 from texto import _sem_acento
-from mesa import CFG_PADRAO, DRIVERS as DRIVERS_MESA, PRESETS, Mesa
+from mesa import CFG_PADRAO, DRIVERS as DRIVERS_MESA, PRESETS, SERIAL_RE as SERIAL_MESA, Mesa
 
 RAIZ = Path(__file__).resolve().parent.parent
 PUBLICO = RAIZ / "public"
@@ -898,8 +898,13 @@ def mesaSalvar(ator, cfg):
         raise Erro("Driver inválido.")
     if novo["modelo"] and novo["modelo"] not in PRESETS:
         raise Erro("Modelo de mesa desconhecido.")
-    if novo["driver"] != "simulado" and novo["driver"] not in ("http", "http_modelo") and not novo["host"]:
+    if novo["driver"] not in ("simulado", "http", "http_modelo", "usb_rele") and not novo["host"]:
         raise Erro("Informe o IP da mesa.")
+    if novo["driver"] == "usb_rele":
+        if novo["serial"] != "auto" and not re.match(SERIAL_MESA, novo["serial"]):
+            raise Erro("Porta USB inválida: deixe em auto ou use, por exemplo, /dev/ttyUSB0.")
+        if (novo["valorAberto"], novo["valorFechado"]) not in ((1, 0), (0, 1)):
+            raise Erro("Ligação do relé inválida.")
     if not 0 <= novo["porta"] <= 65535 or not 1 <= (novo["midiCanal"] or 1) <= 16:
         raise Erro("Porta ou canal MIDI inválido.")
     if novo["driver"] in ("http", "http_modelo") and novo["url"] and not re.match(r"^https?://", novo["url"]):

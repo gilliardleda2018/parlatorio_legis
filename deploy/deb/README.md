@@ -70,6 +70,30 @@ sudo legis            # endereços, PIN inicial do presidente e o que já está 
 
 Siga o checklist de [deploy/cidade/README.md](../cidade/README.md#depois-de-instalar-checklist): certificado nos aparelhos, troca do PIN do presidente, brasão e contatos, mesa de som, transmissão e troca dos PINs dos vereadores.
 
+## Mesa de som analógica (sem rede)
+
+A maioria das mesas não tem rede. Nelas, o LEGIS corta o microfone com um **módulo de relés USB** ligado no
+servidor. Não precisa de IP nem de configuração no módulo.
+
+**Comprar:** um "módulo relé USB LCUS" (chip CH340) com um relé por microfone (4, 8 ou 16 canais) e um plugue XLR
+macho e um fêmea por microfone, ou cabos XLR para emendar.
+
+**Ligar (um relé por microfone):**
+1. Em cada cabo de microfone, antes da mesa, ligue os dois terminais **NA** do relé (comum e normalmente aberto) nos
+   **pinos 2 e 3** do XLR. O cabo continua passando direto; o relé só junta os pinos 2 e 3 quando liga, e isso
+   deixa o microfone mudo sem estalo e sem atrapalhar a alimentação phantom.
+2. Microfone sem fio: faça o mesmo no cabo que sai do receptor para a mesa.
+3. Ligue o módulo numa porta USB do servidor.
+
+**Configurar no LEGIS:**
+1. Painel do presidente → **Configurações → Mesa de som** → modelo **Mesa analógica: módulo de relés USB**. Porta
+   USB: deixe **auto**. Ligação: **Relé ligado corta o microfone**. Salve.
+2. **Testar canal** → 1 → **Fechar**: o microfone 1 tem de ficar mudo; **Abrir**: volta. Repita em cada canal.
+3. **Plenário → Editar**: em cada vereador, o canal é o número do relé do microfone dele.
+
+**Se o servidor desligar ou travar**, os relés soltam e todos os microfones voltam a funcionar normalmente na mesa:
+a sessão continua com o operador cortando à mão.
+
 ## Rádio da Câmara
 
 Cada instalação tem a **própria rádio**, sem servidor central nem custo mensal:
