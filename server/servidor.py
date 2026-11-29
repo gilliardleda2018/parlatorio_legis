@@ -3752,6 +3752,8 @@ class Manipulador(BaseHTTPRequestHandler):
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
                  ".json": "application/json", ".webmanifest": "application/manifest+json"}
         dados = alvo.read_bytes()
+        if alvo.suffix == ".html":
+            dados = self._levar_ao_nome_publico(dados)
         self.send_response(200)
         self.send_header("Content-Type", tipos.get(alvo.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(dados)))
@@ -3760,6 +3762,26 @@ class Manipulador(BaseHTTPRequestHandler):
             self._cabecalhos_seguranca()
         self.end_headers()
         self.wfile.write(dados)
+
+    def _levar_ao_nome_publico(self, dados: bytes) -> bytes:
+        """Aberto pelo IP (ou pelo .local), o navegador mostra "Não seguro": o certificado válido é só do nome público.
+        A página tenta o nome público e, se este aparelho o alcança (DNS da rede responde), vai para lá na mesma
+        página; se não alcança (sem internet, DNS bloqueado), fica no IP como sempre."""
+        nome = (os.environ.get("TLS_PUBLICO_NOME") or "").strip().lower()
+        if not nome or not re.fullmatch(r"[a-z0-9.-]+", nome) or not Path(os.environ.get("TLS_PUBLICO_CERT") or "/-").is_file():
+            return dados
+        host = (self.headers.get("Host") or "").strip().lower()
+        host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host   # IPv6 ([::1]:443) fica como está
+        if host == nome:
+            return dados
+        destino = nome + ("" if PORTA_HTTPS == 443 else f":{PORTA_HTTPS}")
+        script = ('<script>(function(){var d="https://' + destino + '";if(!window.fetch||!window.AbortController)return;'
+                  'var c=new AbortController();setTimeout(function(){c.abort()},3000);'
+                  'fetch(d+"/marca/legis-icone.png?ip-para-nome",{mode:"no-cors",cache:"no-store",signal:c.signal})'
+                  '.then(function(){location.replace(d+location.pathname+location.search+location.hash)})'
+                  '.catch(function(){})})()</script>').encode()
+        i = dados.lower().find(b"</head>")
+        return dados[:i] + script + dados[i:] if i >= 0 else script + dados
 
     def _cabecalhos_seguranca(self):
         """Nenhum outro site põe as telas num iframe (clique escondido em "encerrar votação") e só rodam scripts
