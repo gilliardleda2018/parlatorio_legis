@@ -549,7 +549,7 @@ const MESA_AJUDA = {
   soundcraft: 'Use o IP da mesa Ui (o mesmo que abre a tela de controle no navegador).',
   http: 'O painel envia POST com JSON {canais:[{canal, aberto}]} a cada mudança. Serve para o Bitfocus Companion (que controla centenas de mesas), Node-RED ou a API de um sistema de conferência.',
   http_modelo: 'Uma chamada por canal. Use {canal}, {acao} (on/off), {valor} (1/0) ou {aberto} (true/false). Ex.: Shelly: http://192.168.0.60/relay/{canal}?turn={acao}',
-  usb_rele: 'Mesa analógica: módulo de relés USB (LCUS) ligado no servidor; cada relé fecha os pinos 2 e 3 do cabo XLR de um microfone (mudo). O número do relé é o canal de cada vereador (Plenário → Editar). Deixe a porta em auto. Servidor desligado = microfones normais na mesa.',
+  usb_rele: 'Mesa analógica: módulo de relés USB (LCUS) ligado no servidor; cada relé deixa mudo o canal de um microfone, pelo INSERT do canal (contato NF) ou nos pinos 2 e 3 do XLR (contato NA). O cabo P1 da mesa para o servidor só leva o som: não corta microfone. O número do relé é o canal de cada vereador (Plenário → Editar). Deixe a porta em auto. Servidor desligado = microfones normais na mesa.',
 };
 function mesaOpcoes() {
   const P = PL.estado.mesaPresets || {};
