@@ -117,7 +117,9 @@ if [ -n "$UF" ] && [ -n "$MUNICIPIO" ] && [ -f "$DADOS/legis.db" ] && [ -f "$DAD
 fi
 # Pacote de uma Câmara instalado numa máquina que já tinha o LEGIS de OUTRA cidade (ex.: um teste com Arame):
 # o banco antigo é guardado inteiro ao lado e a Câmara nova começa com os dados dela (não mistura as duas)
-if [ -n "$MODELO_ARQ" ] && [ -n "$MUNICIPIO" ] && [ -f "$DADOS/legis.db" ] && [ ! -f "$DADOS/.sem-municipio" ]; then
+EMBUTIDOS=/usr/share/legis/cidade/dados.json   # só no pacote personalizado de uma Câmara
+# (vale com ou sem modelo da cidade: o pacote de Arame, por exemplo, só traz os dados.json)
+if { [ -n "$MODELO_ARQ" ] || [ -f "$EMBUTIDOS" ]; } && [ -n "$MUNICIPIO" ] && [ -f "$DADOS/legis.db" ] && [ ! -f "$DADOS/.sem-municipio" ]; then
   ANTIGA=$(python3 - "$DADOS/legis.db" "$MUNICIPIO" "$UF" <<'PY2' 2>/dev/null || true
 import json, sqlite3, sys, unicodedata
 def n(t): return "".join(c for c in unicodedata.normalize("NFD", t or "") if unicodedata.category(c) != "Mn").lower().strip()
@@ -136,7 +138,6 @@ PY2
     echo "LEGIS: esta máquina tinha o LEGIS de $ANTIGA; o banco dela foi guardado em $ANTES"
   fi
 fi
-EMBUTIDOS=/usr/share/legis/cidade/dados.json   # só no pacote personalizado de uma Câmara
 if [ -n "$UF" ] && [ -n "$MUNICIPIO" ] && [ ! -f "$DADOS/legis.db" ]; then
   if [ -f "$EMBUTIDOS" ]; then echo "LEGIS: configurando $MUNICIPIO/${UF^^} com os dados do pacote..."
   else echo "LEGIS: buscando os vereadores eleitos de $MUNICIPIO/${UF^^} no TSE..."; fi

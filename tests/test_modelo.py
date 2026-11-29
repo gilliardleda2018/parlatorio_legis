@@ -186,5 +186,39 @@ class Scripts(unittest.TestCase):
             self.assertEqual(r.returncode, 0, f"{arq}: {r.stderr}")
 
 
+class BancoDeOutraCidade(unittest.TestCase):
+    """Pacote de uma Câmara (só com dados.json, sem modelo) numa máquina que tinha o LEGIS de outra cidade."""
+
+    def rodar(self, d, municipio):
+        texto = (RAIZ / "packaging/deb/DEBIAN/postinst").read_text()
+        ini = texto.index("# Pacote de uma Câmara instalado")
+        fim = texto.index("\nfi\n", texto.index("tinha o LEGIS de $ANTIGA", ini)) + 4
+        bloco = texto[ini:fim].replace("/usr/share/legis/cidade/dados.json", f"{d}/dados.json")
+        (Path(d) / "dados.json").write_text("{}")
+        return subprocess.run(["bash", "-c", f"DADOS={d} MODELO_ARQ='' UF=ma MUNICIPIO='{municipio}'\n{bloco}"],
+                              capture_output=True, text=True)
+
+    def banco(self, d, municipio):
+        import sqlite3
+        c = sqlite3.connect(f"{d}/legis.db")
+        c.execute("create table estado(id integer primary key, json text)")
+        c.execute("insert into estado values(1, ?)", (json.dumps({"casa": {"municipio": municipio, "uf": "ma"}}),))
+        c.commit(); c.close()
+
+    def test_arame_sobre_barra_do_corda(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.banco(d, "Barra do Corda")
+            r = self.rodar(d, "Arame")
+            self.assertIn("tinha o LEGIS de Barra do Corda/MA", r.stdout, r.stderr)
+            self.assertFalse((Path(d) / "legis.db").exists())
+            self.assertTrue(list(Path(d).glob("legis.db.Barra-do-Corda-MA*")))
+
+    def test_mesma_cidade_fica(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.banco(d, "Arame")
+            self.rodar(d, "Arame")
+            self.assertTrue((Path(d) / "legis.db").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
