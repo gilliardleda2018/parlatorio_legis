@@ -227,6 +227,12 @@ extras() {
   local TRANSCRICAO IA JITSI NOME
   TRANSCRICAO=$(le_conf TRANSCRICAO); IA=$(le_conf IA); JITSI=$(le_conf JITSI); NOME=$(le_conf NOME)
   local mudou=0 marcas; marcas=$(mktemp -d)
+  # antes de tudo o endereço com cadeado (1 a 2 minutos): os aparelhos já abrem com cadeado enquanto a
+  # videoconferência, a transcrição e a IA, que demoram, terminam depois
+  if [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "$(le LEGIS_DOMINIO "$ENVF")" != 0 ]; then
+    ( dominio ) 2>&1 | sed -u 's/^/[endereço] /' || true
+    pins_enviar || true   # PINs iniciais no Controle (só o admin vê), para o guia de instalação
+  fi
   # primeiro os dados reais do portal da Câmara (uma vez só; depois, sudo legis importar-portal atualiza)
   if [ ! -f "$DADOS/.portal-importado" ] && [ -n "$(portal_do_banco)" ]; then
     importar_portal || true
@@ -280,10 +286,6 @@ extras() {
     mudou=1
   fi
   rm -rf "$marcas"
-  if [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "$(le LEGIS_DOMINIO "$ENVF")" != 0 ]; then
-    ( dominio ) 2>&1 | sed -u 's/^/[endereço] /' || true
-    pins_enviar || true   # PINs iniciais no Controle (só o admin vê), para o guia de instalação
-  fi
   if [ -f "$DADOS/.tailscale-chave" ]; then
     if command -v docker >/dev/null; then
       echo "internet: publicando pelo Tailscale Funnel como ${NOME}..."
