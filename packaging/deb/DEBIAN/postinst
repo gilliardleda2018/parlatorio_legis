@@ -71,9 +71,20 @@ PROXY_IPS=127.0.0.1,::1
 EOF
   chmod 640 "$ENVF"; chgrp legis "$ENVF"
 fi
+# o nome do LEGIS é sempre o desta instalação (o pacote de uma Câmara traz o dela; o instalador manda o atual).
+# Máquina reaproveitada de outro teste (ex.: Barra do Corda instalada antes no servidor de Arame): o endereço com
+# cadeado, o token e o certificado eram do nome antigo; descarta para o servidor tirar os do nome novo.
+NOME_ANTES=$(grep -E '^LEGIS_NOME=' "$ENVF" | tail -1 | cut -d= -f2-)
+if [ -n "$NOME" ] && [ "$NOME_ANTES" != "$NOME" ]; then
+  sed -i '/^LEGIS_NOME=/d; /^TLS_PUBLICO_NOME=/d; /^TLS_PUBLICO_CERT=/d; /^TLS_PUBLICO_KEY=/d' "$ENVF"
+  printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"
+  if [ -n "$NOME_ANTES" ]; then
+    rm -f "$ETC/dominio.token" "$DADOS/.dominio-ip" "$DADOS/.pins-enviados" "$DADOS/tls/publico.crt" "$DADOS/tls/publico.key"
+    echo "LEGIS: nome trocado de $NOME_ANTES para $NOME (o endereço com cadeado será o do nome novo)"
+  fi
+fi
 if [ -n "$MODELO_ARQ" ]; then   # atualização ou modelo novo: o servidor só aplica o modelo uma vez por banco
   sed -i '/^LEGIS_MODELO=/d' "$ENVF"; printf 'LEGIS_MODELO=%s\n' "$MODELO_ARQ" >> "$ENVF"
-  sed -i '/^LEGIS_NOME=/d' "$ENVF"; printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"   # pacote de outra Câmara: o nome é o dela
   if [ -n "$TLS_EXTRAS" ]; then   # nomes do certificado pedidos no modelo, sem repetir os que já estão
     python3 - "$ENVF" "$TLS_EXTRAS" <<'PY'
 import sys
