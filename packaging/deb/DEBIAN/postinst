@@ -103,7 +103,12 @@ if [ -n "$NOME" ] && [ "$NOME_ANTES" != "$NOME" ]; then
   sed -i '/^LEGIS_NOME=/d; /^TLS_PUBLICO_NOME=/d; /^TLS_PUBLICO_CERT=/d; /^TLS_PUBLICO_KEY=/d' "$ENVF"
   printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"
   if [ -n "$NOME_ANTES" ]; then
-    rm -f "$ETC/dominio.token" "$DADOS/.dominio-ip" "$DADOS/.pins-enviados" "$DADOS/tls/publico.crt" "$DADOS/tls/publico.key"
+    # o token de cada nome fica guardado nesta máquina: voltar para uma cidade já instalada aqui (ex.: Arame →
+    # Tuntum → Arame) usa o token dela, sem o Controle recusar o nome como "já em uso"
+    [ -s "$ETC/dominio.token" ] && mv -f "$ETC/dominio.token" "$ETC/dominio.token.$NOME_ANTES"
+    rm -f "$ETC/dominio.token"
+    [ -s "$ETC/dominio.token.$NOME" ] && mv -f "$ETC/dominio.token.$NOME" "$ETC/dominio.token"
+    rm -f "$DADOS/.dominio-ip" "$DADOS/.pins-enviados" "$DADOS/tls/publico.crt" "$DADOS/tls/publico.key"
     echo "LEGIS: nome trocado de $NOME_ANTES para $NOME (o endereço com cadeado será o do nome novo)"
   fi
 fi
