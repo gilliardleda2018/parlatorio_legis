@@ -7,7 +7,7 @@
 #        [--youtube-link https://…] [--brasao arquivo.png | --brasao-url https://…/brasao.png]
 #
 # Instalar a Câmara (no servidor dela):
-#   curl -fsSL https://github.com/<repo>/releases/download/camara-<nome>/instalar.sh | sudo bash
+#   (curl -fsSLo /tmp/legis-instalar.sh <release>/instalar.sh || wget …) && sudo bash … (ou su -c, sem sudo): veja $COMANDO
 #
 # Usado pelo GitHub Actions (formulário "Pacote de uma Câmara" e a cada versão nova). Precisa do gh autenticado.
 set -euo pipefail
@@ -87,13 +87,16 @@ install -m 0755 packaging/instalar-legis.sh "$SAIDA/instalar-legis.sh"
 cp "$PASTA"legis-"$SLUG"-completo-*.tar.gz "$SAIDA/legis-${SLUG}-completo.tar.gz"
 BASE="https://github.com/$REPO/releases/download/camara-$SLUG"
 SHA_INSTALADOR=$(sha256sum "$SAIDA/instalar-legis.sh" | cut -d' ' -f1)   # conferido antes de executar
+# um comando para qualquer servidor: curl ou wget; já root, sudo (Ubuntu) ou su com a senha de root (Debian sem sudo)
+A=/tmp/legis-instalar.sh
+COMANDO="(curl -fsSLo $A $BASE/instalar.sh || wget -qO $A $BASE/instalar.sh) && if [ \"\$(id -u)\" = 0 ]; then bash $A; elif id -nG | grep -qwE 'sudo|wheel|admin'; then sudo bash $A; else su -c 'bash $A'; fi"
 cat > "$SAIDA/instalar.sh" <<EOF
 #!/bin/bash
 # Instala o LEGIS de uma Câmara direto do GitHub, sem perguntas.
-#   curl -fsSL $BASE/instalar.sh | sudo bash
+#   $COMANDO
 set -euo pipefail
 ROTULO=$(printf '%q' "$ROTULO")
-[ "\$(id -u)" = 0 ] || { echo "Rode como administrador:  curl -fsSL $BASE/instalar.sh | sudo bash"; exit 1; }
+[ "\$(id -u)" = 0 ] || { echo "Rode como administrador:  sudo bash \$0   (sem sudo:  su -c 'bash \$0')"; exit 1; }
 baixar() { curl -fsSL -o "\$2" "\$1" 2>/dev/null || wget -qO "\$2" "\$1"; }
 T=\$(mktemp -d)
 echo "== LEGIS de \$ROTULO: baixando o pacote do GitHub..."
@@ -135,7 +138,7 @@ Pacote do LEGIS desta Câmara, com o município, a Câmara, o brasão e os verea
 **Instalar** no servidor da Câmara (Debian 12/13 ou Ubuntu 24.04), sem perguntas:
 
 \`\`\`bash
-curl -fsSL $BASE/instalar.sh | sudo bash
+$COMANDO
 \`\`\`
 
 O mesmo comando também atualiza uma instalação existente, mantendo os dados.
@@ -148,8 +151,8 @@ fi
 gh release upload "$TAG" -R "$REPO" --clobber "$SAIDA"/* >/dev/null
 echo
 echo "Publicado: $ROTULO — versão $VERSAO"
-echo "Instalar:  curl -fsSL $BASE/instalar.sh | sudo bash"
+echo "Instalar:  $COMANDO"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  printf '## %s\n\nVersão **%s**\n\nInstalar no servidor da Câmara:\n\n```bash\ncurl -fsSL %s/instalar.sh | sudo bash\n```\n' \
-    "$ROTULO" "$VERSAO" "$BASE" >> "$GITHUB_STEP_SUMMARY"
+  printf '## %s\n\nVersão **%s**\n\nInstalar no servidor da Câmara:\n\n```bash\n%s\n```\n' \
+    "$ROTULO" "$VERSAO" "$COMANDO" >> "$GITHUB_STEP_SUMMARY"
 fi

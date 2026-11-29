@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ "$(id -u)" = 0 ] || { echo "Rode como administrador: sudo bash instalar-legis.sh"; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Rode como administrador: sudo bash $0   (sem sudo, com a senha de root: su -c 'bash $0')"; exit 1; }
 # trava: esta máquina já roda o LEGIS em Docker (ex.: o servidor de desenvolvimento ou de outra instalação)
 if [ "${FORCAR:-0}" != 1 ] && command -v docker >/dev/null && \
    docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -qi parlatorio; then
