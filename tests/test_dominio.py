@@ -66,6 +66,48 @@ class Sni(unittest.TestCase):
             srv.parar()
 
 
+class PeloIp(unittest.TestCase):
+    """Quem abre pelo IP (Não seguro) é levado ao nome público, se o aparelho o alcança."""
+
+    def pagina(self, srv, host):
+        import urllib.request
+        req = urllib.request.Request(srv.base + "/", headers={"Host": host})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.read().decode()
+
+    def test_injeta_so_fora_do_nome_e_com_certificado(self):
+        with tempfile.TemporaryDirectory() as d:
+            crt = Path(d) / "publico.crt"
+            crt.write_text("x")
+            srv = Servidor(TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt), PORTA_HTTPS="443")
+            try:
+                pelo_ip = self.pagina(srv, "192.168.0.6")
+                self.assertIn(f'var d="https://{NOME}"', pelo_ip)
+                self.assertIn("location.replace", pelo_ip)
+                self.assertLess(pelo_ip.index("location.replace"), pelo_ip.lower().index("</head>"))
+                self.assertIn(f"https://{NOME}", self.pagina(srv, "arame.local:443"))
+                self.assertNotIn("location.replace", self.pagina(srv, NOME))
+                self.assertNotIn("location.replace", self.pagina(srv, NOME.upper() + ":443"))
+            finally:
+                srv.parar()
+            crt.unlink()                                                       # sem certificado ainda: nada muda
+            srv = Servidor(TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt))
+            try:
+                self.assertNotIn("location.replace", self.pagina(srv, "192.168.0.6"))
+            finally:
+                srv.parar()
+
+    def test_porta_https_diferente_vai_no_destino(self):
+        with tempfile.TemporaryDirectory() as d:
+            crt = Path(d) / "publico.crt"
+            crt.write_text("x")
+            srv = Servidor(TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt), PORTA_HTTPS="8443")
+            try:
+                self.assertIn(f'var d="https://{NOME}:8443"', self.pagina(srv, "192.168.0.6:8443"))
+            finally:
+                srv.parar()
+
+
 class Comando(unittest.TestCase):
     def test_hook_so_aceita_o_proprio_dominio(self):
         legis = Path(__file__).resolve().parent.parent / "packaging/deb/raiz/usr/sbin/legis"
