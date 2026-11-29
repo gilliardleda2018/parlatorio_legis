@@ -277,7 +277,8 @@ class TrocaDeNome(unittest.TestCase):
     def test_ida_e_volta(self):
         with tempfile.TemporaryDirectory() as etc, tempfile.TemporaryDirectory() as dados:
             e = Path(etc)
-            (e / "legis.env").write_text("LEGIS_NOME=arame\nTLS_PUBLICO_NOME=arame.local.x\n")
+            (e / "legis.env").write_text("LEGIS_NOME=arame\nTLS_PUBLICO_NOME=arame.local.x\n"
+                                         "LEGIS_YOUTUBE_LINK=https://www.youtube.com/@camaraarame/live\n")
             (e / "dominio.token").write_text("token-arame")
             r = self.rodar(etc, dados, "tuntum")
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -285,6 +286,7 @@ class TrocaDeNome(unittest.TestCase):
             self.assertEqual((e / "dominio.token.arame").read_text(), "token-arame")
             self.assertIn("LEGIS_NOME=tuntum", (e / "legis.env").read_text())
             self.assertNotIn("TLS_PUBLICO_NOME", (e / "legis.env").read_text())
+            self.assertNotIn("LEGIS_YOUTUBE_LINK", (e / "legis.env").read_text())
             (e / "dominio.token").write_text("token-tuntum")
             r = self.rodar(etc, dados, "arame")
             self.assertEqual(r.returncode, 0, r.stderr)
