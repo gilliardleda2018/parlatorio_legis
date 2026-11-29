@@ -75,15 +75,26 @@ Siga o checklist de [deploy/cidade/README.md](../cidade/README.md#depois-de-inst
 A maioria das mesas não tem rede. Nelas, o LEGIS corta o microfone com um **módulo de relés USB** ligado no
 servidor. Não precisa de IP nem de configuração no módulo.
 
-**Comprar:** um "módulo relé USB LCUS" (chip CH340) com um relé por microfone (4, 8 ou 16 canais) e um plugue XLR
-macho e um fêmea por microfone, ou cabos XLR para emendar.
+**Comprar:** um "módulo relé USB LCUS" (chip CH340) com um relé por microfone (4, 8 ou 16 canais) e, por microfone,
+um plugue P10 estéreo (ligação A) ou um XLR macho e um fêmea (ligação B).
 
-**Ligar (um relé por microfone):**
-1. Em cada cabo de microfone, antes da mesa, ligue os dois terminais **NA** do relé (comum e normalmente aberto) nos
-   **pinos 2 e 3** do XLR. O cabo continua passando direto; o relé só junta os pinos 2 e 3 quando liga, e isso
-   deixa o microfone mudo sem estalo e sem atrapalhar a alimentação phantom.
-2. Microfone sem fio: faça o mesmo no cabo que sai do receptor para a mesa.
-3. Ligue o módulo numa porta USB do servidor.
+**O cabo P1 não corta microfone.** O cabo P1 da mesa para a placa de som do servidor só leva o **som** para o LEGIS
+(rádio, gravação e transcrição): continua ligado como está. Para cortar o microfone é preciso o módulo de relés, que
+é o caminho de volta do servidor para a mesa.
+
+**Ligar (um relé por microfone), de um destes dois jeitos:**
+
+*A. Pelo insert do canal (mais simples: não mexe no cabo do microfone).* Quase toda mesa analógica tem, em cada canal
+de microfone, um conector P10 **INSERT**. Por canal, um plugue P10 estéreo (TRS) com a ponta e o anel ligados pelos
+terminais **NF** do relé (comum e normalmente fechado). Relé solto: o som passa como antes. Relé ligado: o canal fica
+mudo.
+
+*B. No cabo do microfone (mesa sem insert).* Antes da mesa, ligue os terminais **NA** do relé (comum e normalmente
+aberto) nos **pinos 2 e 3** do XLR. O cabo continua passando direto; o relé só junta os pinos 2 e 3 quando liga, e
+isso deixa o microfone mudo sem estalo e sem atrapalhar a alimentação phantom. Microfone sem fio: faça o mesmo no
+cabo que sai do receptor para a mesa.
+
+Nos dois jeitos, ligue o módulo numa porta USB do servidor.
 
 **Configurar no LEGIS:**
 1. Painel do presidente → **Configurações → Mesa de som** → modelo **Mesa analógica: módulo de relés USB**. Porta
