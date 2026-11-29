@@ -482,6 +482,7 @@ async function carregarMesa() {
   $('mMidiCanal').value = m.midiCanal || 1; $('mMetodo').value = m.metodo || 'GET';
   $('mAberto').value = m.valorAberto; $('mFechado').value = m.valorFechado; $('mTipo').value = m.tipoValor;
   $('mUrl').value = m.url; $('mTribuna').value = m.canalTribuna; $('mReenviar').checked = m.reenviar;
+  $('mSerial').value = m.serial || 'auto'; $('mContato').value = m.driver === 'usb_rele' && +m.valorAberto === 1 ? 'abre' : 'corta';
   mesaCampos();
 }
 /* ---------------- rodapé público ---------------- */
@@ -548,6 +549,7 @@ const MESA_AJUDA = {
   soundcraft: 'Use o IP da mesa Ui (o mesmo que abre a tela de controle no navegador).',
   http: 'O painel envia POST com JSON {canais:[{canal, aberto}]} a cada mudança. Serve para o Bitfocus Companion (que controla centenas de mesas), Node-RED ou a API de um sistema de conferência.',
   http_modelo: 'Uma chamada por canal. Use {canal}, {acao} (on/off), {valor} (1/0) ou {aberto} (true/false). Ex.: Shelly: http://192.168.0.60/relay/{canal}?turn={acao}',
+  usb_rele: 'Mesa analógica: módulo de relés USB (LCUS) ligado no servidor; cada relé fecha os pinos 2 e 3 do cabo XLR de um microfone (mudo). O número do relé é o canal de cada vereador (Plenário → Editar). Deixe a porta em auto. Servidor desligado = microfones normais na mesa.',
 };
 function mesaOpcoes() {
   const P = PL.estado.mesaPresets || {};
@@ -560,6 +562,7 @@ function mesaCampos() {
   $('mMidi').classList.toggle('oculto', !d.startsWith('allenheath'));
   $('mOsc').classList.toggle('oculto', d !== 'osc');
   $('mHttp').classList.toggle('oculto', !d.startsWith('http'));
+  $('mUsb').classList.toggle('oculto', d !== 'usb_rele');
   $('mMetodoRot').classList.toggle('oculto', d !== 'http_modelo');
   $('mUrl').placeholder = d === 'http' ? 'http://192.168.0.20:1880/microfones' : 'http://192.168.0.60/relay/{canal}?turn={acao}';
   $('mAjuda').textContent = MESA_AJUDA[d] + (p && !['osc', 'http', 'http_modelo'].includes(d) ? ' Protocolo do fabricante: teste os canais antes da primeira sessão.' : '');
@@ -576,14 +579,17 @@ async function salvarMesa() {
   const p = (PL.estado.mesaPresets || {})[$('mModelo').value];
   await PL.acao('presidente', 'mesaSalvar', { cfg: {
     driver: p ? p.driver : 'simulado', modelo: $('mModelo').value, host: $('mHost').value, porta: +$('mPorta').value,
-    endereco: $('mEndereco').value, valorAberto: $('mAberto').value, valorFechado: $('mFechado').value, tipoValor: $('mTipo').value,
+    endereco: $('mEndereco').value, tipoValor: $('mTipo').value,
+    ...(p && p.driver === 'usb_rele'
+      ? { valorAberto: $('mContato').value === 'abre' ? 1 : 0, valorFechado: $('mContato').value === 'abre' ? 0 : 1, serial: $('mSerial').value.trim() || 'auto' }
+      : { valorAberto: $('mAberto').value, valorFechado: $('mFechado').value }),
     url: $('mUrl').value, metodo: $('mMetodo').value, midiCanal: +$('mMidiCanal').value || 1,
     canalTribuna: +$('mTribuna').value, reenviar: $('mReenviar').checked } }).then(() => PL.avisar('Mesa de som salva.')).catch(() => {});
 }
 
 /* ---------------- mesa de som (status) e gravação ---------------- */
 function desenharMesaEGravacao() {
-  const S = PL.estado, st = S.mesaStatus || {}, nomes = { simulado: 'simulada', osc: 'OSC', http: 'HTTP' };
+  const S = PL.estado, st = S.mesaStatus || {}, nomes = { simulado: 'simulada', osc: 'OSC', http: 'HTTP', http_modelo: 'HTTP', usb_rele: 'relés USB', yamaha: 'Yamaha', allenheath_qu: 'Allen & Heath', allenheath_sq: 'Allen & Heath', soundcraft: 'Soundcraft' };
   $('mesaEstado').innerHTML = `<span class="chip ${st.ok ? 'sim' : 'nao'}">${nomes[S.mesa.driver]} · ${st.ok ? 'ok' : 'erro'}</span>`;
   $('mesaLog').innerHTML = (st.erro ? `<div class="n-fim">${esc(st.erro)}</div>` : '') + ((st.log || []).slice(0, 5).map(esc).join('<br>') || 'Nenhum comando enviado ainda.');
   const outro = PL.gravando() && !Grav.ligado;

@@ -45,6 +45,8 @@ fi
 
 getent group legis >/dev/null || addgroup --system legis >/dev/null
 getent passwd legis >/dev/null || adduser --system --ingroup legis --home "$DADOS" --no-create-home --shell /usr/sbin/nologin legis >/dev/null
+# mesa analógica: o módulo de relés USB (/dev/ttyUSB*) é do grupo dialout
+if getent group dialout >/dev/null && ! id -nG legis | grep -qw dialout; then usermod -aG dialout legis; fi
 mkdir -p "$DADOS" "$ETC"
 chown legis:legis "$DADOS"; chmod 750 "$DADOS"
 

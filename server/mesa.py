@@ -18,6 +18,8 @@ Drivers:
     Node-RED, Bitfocus Companion, controladores próprios)
   * http_modelo: uma URL por canal, com {canal}, {acao} (on/off) e {valor} (1/0):
     módulos de relé (Shelly, ESP32), centrais de conferência com API simples
+  * usb_rele: mesa ANALÓGICA (sem rede). Módulo de relés USB "LCUS" (chip CH340, 1 a 16 relés) ligado no servidor;
+    cada relé fecha os pinos 2 e 3 do cabo XLR de um microfone (mudo). Comando de 4 bytes por relé: A0, canal, 1/0, soma.
 
 Em todos, "aberto" é o canal ligado (sem mudo). Os protocolos de Yamaha, Allen & Heath e
 Soundcraft seguem a documentação dos fabricantes e devem ser validados no equipamento.
@@ -50,17 +52,21 @@ PRESETS = {
     "soundcraft": {"nome": "Soundcraft Ui12 / Ui16 / Ui24R", "driver": "soundcraft", "porta": 80},
     "osc": {"nome": "Outra mesa digital com OSC", "driver": "osc", "porta": 10023, "endereco": "/ch/{canal:02d}/mix/on",
             "valorAberto": 1, "valorFechado": 0, "tipoValor": "i"},
+    "usb_rele": {"nome": "Mesa analógica: módulo de relés USB no servidor (LCUS, 1 a 16 microfones)", "driver": "usb_rele",
+                 "valorAberto": 0, "valorFechado": 1},   # relé ligado = microfone cortado (fecha os pinos 2 e 3 do XLR)
     "http": {"nome": "Ponte HTTP (Companion, Node-RED, sistema de conferência)", "driver": "http"},
     "http_modelo": {"nome": "Relés ou central com URL por canal (Shelly, ESP32)", "driver": "http_modelo"},
 }
-DRIVERS = ("simulado", "osc", "yamaha", "allenheath_qu", "allenheath_sq", "soundcraft", "http", "http_modelo")
+DRIVERS = ("simulado", "osc", "yamaha", "allenheath_qu", "allenheath_sq", "soundcraft", "http", "http_modelo", "usb_rele")
 
 CFG_PADRAO = {
     "driver": "simulado", "modelo": "", "host": "192.168.0.50", "porta": 10023, "endereco": "/ch/{canal:02d}/mix/on",
     "valorAberto": 1, "valorFechado": 0, "tipoValor": "i", "url": "", "metodo": "GET", "midiCanal": 1,
     "canalTribuna": 0, "reenviar": True,
+    "serial": "auto",   # usb_rele: porta do módulo ("auto" = o primeiro adaptador USB-serial encontrado)
 }
-_CHAVES_CONEXAO = ("driver", "host", "porta", "endereco", "url", "metodo", "midiCanal", "tipoValor", "valorAberto", "valorFechado")
+_CHAVES_CONEXAO = ("driver", "host", "porta", "endereco", "url", "metodo", "midiCanal", "tipoValor", "valorAberto", "valorFechado",
+                   "serial")
 
 
 def osc_mensagem(endereco: str, valor, tipo: str) -> bytes:
@@ -252,5 +258,52 @@ def _http_modelo(cfg, canais, motivo):
         urllib.request.urlopen(req, timeout=2).read()
 
 
+# ---- mesa analógica: módulo de relés USB (LCUS / CH340), 9600 8N1
+SERIAL_RE = r"^/dev/(ttyUSB[0-9]{1,2}|ttyACM[0-9]{1,2}|serial/by-id/[A-Za-z0-9._:+-]{1,200})$"
+
+
+def porta_serial(cfg) -> str:
+    import glob
+    import re
+    escolhida = str(cfg.get("serial") or "auto").strip()
+    if escolhida != "auto":
+        if not re.match(SERIAL_RE, escolhida):
+            raise ValueError("Porta USB inválida (ex.: /dev/ttyUSB0).")
+        return escolhida
+    achadas = sorted(glob.glob("/dev/serial/by-id/*")) or sorted(glob.glob("/dev/ttyUSB*")) + sorted(glob.glob("/dev/ttyACM*"))
+    if not achadas:
+        raise FileNotFoundError("Módulo de relés USB não encontrado: confira o cabo USB no servidor.")
+    return achadas[0]
+
+
+def lcus_quadro(canal: int, ligado: bool) -> bytes:
+    if not 1 <= canal <= 16:
+        raise ValueError(f"Canal {canal} fora do módulo de relés (1 a 16): confira o canal do vereador em Plenário → Editar.")
+    estado = 1 if ligado else 0
+    return bytes([0xA0, canal, estado, (0xA0 + canal + estado) & 0xFF])
+
+
+def _usb_rele(cfg, canais, motivo):
+    import termios
+    caminho = porta_serial(cfg)
+    fd = os.open(caminho, os.O_RDWR | os.O_NOCTTY)
+    try:
+        if os.isatty(fd):
+            a = termios.tcgetattr(fd)
+            a[0] = a[1] = a[3] = 0                                         # sem tratamento de texto: bytes crus
+            a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+            a[4] = a[5] = termios.B9600
+            termios.tcsetattr(fd, termios.TCSANOW, a)
+        for canal, aberto in canais.items():
+            # Padrão (valorAberto 0): relé ligado = microfone CORTADO; o contato NA do relé fecha os pinos 2 e 3 do XLR
+            # (mudo sem estalo e sem atrapalhar a alimentação phantom). Servidor desligado: relés soltos, microfones
+            # normais na mesa. valorAberto 1: relé em série no cabo (relé ligado = microfone passa).
+            ligado = int(cfg.get("valorAberto", 1)) == 1 if aberto else int(cfg.get("valorFechado", 0)) == 1
+            os.write(fd, lcus_quadro(int(canal), ligado))
+            time.sleep(0.03)                                                # os módulos perdem comandos colados
+    finally:
+        os.close(fd)
+
+
 ENVIOS = {"osc": _osc, "yamaha": _yamaha, "allenheath_qu": _allenheath_qu, "allenheath_sq": _allenheath_sq,
-          "soundcraft": _soundcraft, "http": _http, "http_modelo": _http_modelo}
+          "soundcraft": _soundcraft, "http": _http, "http_modelo": _http_modelo, "usb_rele": _usb_rele}
