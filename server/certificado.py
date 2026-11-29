@@ -87,6 +87,31 @@ def mobileconfig(pem: bytes, nome: str) -> bytes:
 """.encode()
 
 
+def pagina_publica(destino: str) -> bytes:
+    """Com o endereço público (certificado Let's Encrypt), não há nada para instalar: leva o aparelho para lá.
+    `destino` é https://<nome>.local.aggillintelligence.com.br[:porta]."""
+    d = html.escape(destino, quote=True)
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>LEGIS — acesso</title>
+<style>
+body{{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3f6f9;color:#15324b;margin:0;padding:24px}}
+main{{max-width:560px;margin:auto;background:#fff;border-radius:16px;padding:24px 28px;box-shadow:0 4px 18px rgba(0,0,0,.08)}}
+h1{{font-size:1.4rem;margin:0 0 8px}} .botao{{display:inline-block;background:#0f6b6f;color:#fff;text-decoration:none;
+padding:12px 20px;border-radius:12px;font-weight:600;margin:10px 0}} small{{color:#5a768d}}
+</style></head><body><main>
+<h1>Não precisa instalar nada</h1>
+<p>O LEGIS desta Câmara tem certificado válido: abra pelo endereço abaixo, em qualquer celular ou computador da rede
+da Câmara. Aparece o cadeado, sem aviso e sem senha.</p>
+<p><a class="botao" href="{d}/">Abrir o LEGIS</a><br><small>{d}</small></p>
+<p><small>Salve esse endereço nos favoritos. Sem internet na Câmara?
+<a href="/certificado?local=1">Instalar o certificado da Câmara neste aparelho</a>.</small></p>
+</main>
+<script>(function(){{var d="{d}";if(!window.fetch||!window.AbortController)return;var c=new AbortController();
+setTimeout(function(){{c.abort()}},3000);fetch(d+"/marca/legis-icone.png?certificado",{{mode:"no-cors",cache:"no-store",signal:c.signal}})
+.then(function(){{location.replace(d+"/")}}).catch(function(){{}})}})()</script>
+</body></html>""".encode()
+
+
 def pagina(url: str, nome: str) -> bytes:
     """Página do primeiro acesso. `url` é o endereço https:// do LEGIS no mesmo host que o aparelho usou."""
     u, n = html.escape(url, quote=True), html.escape(nome)
