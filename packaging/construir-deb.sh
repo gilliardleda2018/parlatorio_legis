@@ -3,7 +3,8 @@
 #   bash packaging/construir-deb.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSAO="${VERSAO:-$(date +%Y.%m.%d)+$(git rev-parse --short HEAD 2>/dev/null || echo local)}"
+# data e hora (UTC) antes do commit: cada versão nova é sempre maior para o apt (o hash sozinho não ordena)
+VERSAO="${VERSAO:-$(date -u +%Y.%m.%d.%H%M%S)+$(git rev-parse --short HEAD 2>/dev/null || echo local)}"
 OBRA=$(mktemp -d)
 trap 'rm -rf "$OBRA"' EXIT
 ARQUIVO="legis${CIDADE_SLUG:+-$CIDADE_SLUG}_${VERSAO}_all.deb"   # pacote de uma Câmara: legis-tuntum_<versão>_all.deb
