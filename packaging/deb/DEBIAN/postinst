@@ -28,6 +28,13 @@ slug() { python3 -c "import re,sys,unicodedata as u; t=''.join(c for c in u.norm
 [ -n "$NOME" ] || NOME=$(slug "${MUNICIPIO:-legis}")
 NOME=$(slug "$NOME")
 
+# A instalação extra de antes (ex.: a importação do portal de OUTRA cidade, que leva minutos) não pode continuar
+# rodando: gravaria no banco desta Câmara e ainda impediria a instalação extra nova de começar.
+if [ -d /run/systemd/system ]; then
+  systemctl stop legis-extras.service 2>/dev/null || true
+  systemctl reset-failed legis-extras.service 2>/dev/null || true
+fi
+
 # modelo da cidade: o da instalação direta (instalar-legis.sh --modelo) ou o que veio no pacote da Câmara
 # Um modelo de OUTRA cidade (ex.: /etc/legis/modelo de um teste com Barra do Corda numa máquina que agora é de
 # Arame) não vale: é guardado ao lado e o LEGIS segue com o do pacote (ou sem modelo).
@@ -99,8 +106,15 @@ fi
 # Máquina reaproveitada de outro teste (ex.: Barra do Corda instalada antes no servidor de Arame): o endereço com
 # cadeado, o token e o certificado eram do nome antigo; descarta para o servidor tirar os do nome novo.
 NOME_ANTES=$(grep -E '^LEGIS_NOME=' "$ENVF" | tail -1 | cut -d= -f2-)
+# o endereço com cadeado (e o certificado dele) só sai se for de OUTRO nome: o do nome desta Câmara fica
+PUB_ANTES=$(grep -E '^TLS_PUBLICO_NOME=' "$ENVF" | tail -1 | cut -d= -f2-)
+PUB_OUTRO=0; [ -n "$PUB_ANTES" ] && [ "$PUB_ANTES" != "$NOME.${LEGIS_DOMINIO_ZONA:-local.aggillintelligence.com.br}" ] && PUB_OUTRO=1
+if [ "$PUB_OUTRO" = 1 ]; then
+  sed -i '/^TLS_PUBLICO_NOME=/d; /^TLS_PUBLICO_CERT=/d; /^TLS_PUBLICO_KEY=/d' "$ENVF"
+  rm -f "$DADOS/tls/publico.crt" "$DADOS/tls/publico.key" "$DADOS/.dominio-ip"
+fi
 if [ -n "$NOME" ] && [ "$NOME_ANTES" != "$NOME" ]; then
-  sed -i '/^LEGIS_NOME=/d; /^TLS_PUBLICO_NOME=/d; /^TLS_PUBLICO_CERT=/d; /^TLS_PUBLICO_KEY=/d' "$ENVF"
+  sed -i '/^LEGIS_NOME=/d' "$ENVF"
   # canal do YouTube é da Câmara: o da cidade anterior não passa para a nova
   [ -n "$NOME_ANTES" ] && sed -i '/^LEGIS_YOUTUBE_\(CHAVE\|LINK\)=/d' "$ENVF"
   printf 'LEGIS_NOME=%s\n' "$NOME" >> "$ENVF"
@@ -110,7 +124,7 @@ if [ -n "$NOME" ] && [ "$NOME_ANTES" != "$NOME" ]; then
     [ -s "$ETC/dominio.token" ] && mv -f "$ETC/dominio.token" "$ETC/dominio.token.$NOME_ANTES"
     rm -f "$ETC/dominio.token"
     [ -s "$ETC/dominio.token.$NOME" ] && mv -f "$ETC/dominio.token.$NOME" "$ETC/dominio.token"
-    rm -f "$DADOS/.dominio-ip" "$DADOS/.pins-enviados" "$DADOS/tls/publico.crt" "$DADOS/tls/publico.key"
+    rm -f "$DADOS/.dominio-ip" "$DADOS/.pins-enviados"
     echo "LEGIS: nome trocado de $NOME_ANTES para $NOME (o endereço com cadeado será o do nome novo)"
   fi
 fi
@@ -245,6 +259,7 @@ if [ -d /run/systemd/system ]; then
     PORTAL_PENDENTE=1
   fi
   if [ "$TRANSCRICAO" = "true" ] || [ "$IA" = "true" ] || [ "$JITSI" = "true" ] || [ -f "$DADOS/.tailscale-chave" ] || [ -n "$PORTAL_PENDENTE" ]; then
+    systemctl reset-failed legis-extras.service 2>/dev/null || true
     systemd-run --unit=legis-extras --collect --quiet /usr/sbin/legis extras || true
     EXTRAS=" (dados do portal da Câmara, transcrição, IA, videoconferência e internet terminam em segundo plano: sudo legis estado)"
   fi

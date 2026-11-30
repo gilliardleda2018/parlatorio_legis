@@ -295,6 +295,22 @@ class TrocaDeNome(unittest.TestCase):
             self.assertEqual((e / "dominio.token.tuntum").read_text(), "token-tuntum")
             self.assertFalse((e / "dominio.token.arame").exists())
 
+    def test_reinstalar_mantem_o_cadeado_do_mesmo_nome(self):
+        with tempfile.TemporaryDirectory() as etc, tempfile.TemporaryDirectory() as dados:
+            e, d = Path(etc), Path(dados)
+            (d / "tls").mkdir()
+            (d / "tls/publico.crt").write_text("crt"); (d / "tls/publico.key").write_text("key")
+            (e / "legis.env").write_text("LEGIS_NOME=arame\nTLS_PUBLICO_NOME=arame.local.aggillintelligence.com.br\n"
+                                         f"TLS_PUBLICO_CERT={dados}/tls/publico.crt\n")
+            self.assertEqual(self.rodar(etc, dados, "arame").returncode, 0)
+            self.assertIn("TLS_PUBLICO_NOME=arame.local.aggillintelligence.com.br", (e / "legis.env").read_text())
+            self.assertTrue((d / "tls/publico.crt").exists())
+            # nome trocado, mas o cadeado já é do nome novo (ex.: LEGIS_NOME velho ficou para trás): fica
+            (e / "legis.env").write_text("LEGIS_NOME=barra-do-corda\nTLS_PUBLICO_NOME=arame.local.aggillintelligence.com.br\n")
+            self.assertEqual(self.rodar(etc, dados, "arame").returncode, 0)
+            self.assertIn("TLS_PUBLICO_NOME=arame.local", (e / "legis.env").read_text())
+            self.assertTrue((d / "tls/publico.crt").exists())
+
     def test_mesmo_nome_nao_mexe(self):
         with tempfile.TemporaryDirectory() as etc, tempfile.TemporaryDirectory() as dados:
             e = Path(etc)
