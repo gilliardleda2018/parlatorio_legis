@@ -181,6 +181,47 @@ class Comando(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("domínio inesperado", r.stdout + r.stderr)
 
+    def rodar_dominio_ip(self, d, respostas_ip):
+        """controle falso: /ip responde na ordem de respostas_ip (código, corpo); /registrar devolve um token novo."""
+        legis = Path(__file__).resolve().parent.parent / "packaging/deb/raiz/usr/sbin/legis"
+        Path(f"{d}/legis.env").write_text("LEGIS_NOME=tuntum\n")
+        Path(f"{d}/dominio.token").write_text("token-antigo\n")
+        Path(f"{d}/.pins-enviados").write_text("x")
+        falso = f'''
+controle() {{
+  echo "$1 $2" >> {d}/chamadas
+  case "$1" in
+    registrar) printf '{{"token":"token-novo"}}' ;;
+    ip) echo >> {d}/n; r=$(sed -n "$(wc -l < {d}/n)p" {d}/respostas); [ "${{r%% *}}" = 200 ] && return 0
+        echo "Controle respondeu ${{r%% *}}: ${{r#* }}" >&2; return 1 ;;
+  esac
+}}
+ip_da_maquina() {{ printf 192.168.0.6; }}'''
+        Path(f"{d}/respostas").write_text("".join(f"{c} {b}\n" for c, b in respostas_ip))
+        return subprocess.run(["bash", "-c", f'source <(sed "/^case /,\\$d" "{legis}"); ENVF={d}/legis.env; '
+                               f'DADOS={d}; TOKEN_DOMINIO={d}/dominio.token; {falso}\ndominio_ip_assumindo'],
+                              capture_output=True, text=True)
+
+    def test_nome_assumido_por_outra_maquina_registra_de_novo(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.rodar_dominio_ip(d, [(400, '{"detail":"Nome ou token não conferem."}'), (200, "{}")])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("estava com outra máquina", r.stdout)
+            self.assertEqual(Path(f"{d}/dominio.token").read_text().strip(), "token-novo")
+            self.assertEqual(Path(f"{d}/.dominio-ip").read_text(), "192.168.0.6")
+            self.assertFalse(Path(f"{d}/.pins-enviados").exists())   # PINs vão de novo para o Controle
+            chamadas = Path(f"{d}/chamadas").read_text().splitlines()
+            self.assertEqual([c.split()[0] for c in chamadas], ["ip", "registrar", "ip"])
+            self.assertIn("token-novo", chamadas[2])
+
+    def test_outro_erro_nao_troca_o_token(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.rodar_dominio_ip(d, [(503, '{"detail":"Serviço de endereços indisponível"}')])
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("indisponível", r.stderr)
+            self.assertEqual(Path(f"{d}/dominio.token").read_text().strip(), "token-antigo")
+            self.assertEqual(Path(f"{d}/chamadas").read_text().split()[0], "ip")
+
 
 class Pins(unittest.TestCase):
     """PINs ainda iniciais (os que o Controle mostra ao admin no guia): quem trocou some da lista."""

@@ -71,6 +71,18 @@ dominio_ip() {   # o nome passa a apontar para o IP atual desta máquina (só ma
   printf '%s' "$ip" > "$DADOS/.dominio-ip"
   echo "$(nome_dominio).$DOMINIO_ZONA → $ip"
 }
+dominio_ip_assumindo() {   # na instalação: se outra máquina de teste assumiu este nome, o token daqui não vale mais;
+  # registra de novo (o Controle deixa enquanto a Câmara está em teste) e aponta para esta máquina
+  local saida
+  if saida=$(dominio_ip --forcar 2>&1); then printf '%s\n' "$saida"; return 0; fi
+  case "$saida" in
+    *"não conferem"*)
+      echo "O endereço $(nome_dominio).$DOMINIO_ZONA estava com outra máquina: passando para esta..."
+      rm -f "$TOKEN_DOMINIO" "$DADOS/.dominio-ip" "$DADOS/.pins-enviados"
+      dominio_ip --forcar ;;
+    *) printf '%s\n' "$saida" >&2; return 1 ;;
+  esac
+}
 pins_iniciais() {   # JSON com os PINs que ainda são os iniciais (presidente e vereadores); trocado = some da lista
   [ -f "$DADOS/legis.db" ] || return 1
   python3 - "$DADOS/legis.db" "$(le PIN_PRESIDENTE "$ENVF")" <<'PY'
@@ -115,7 +127,7 @@ dominio() {
   root dominio
   command -v certbot >/dev/null || apt-get install -y -q --no-install-recommends certbot >/dev/null
   local nome fqdn; nome=$(nome_dominio); fqdn="$nome.$DOMINIO_ZONA"
-  dominio_ip --forcar || return 1
+  dominio_ip_assumindo || return 1
   # chave RSA: a cadeia termina na ISRG Root X1, que os celulares antigos (Android 7.1+, iOS 10+) conhecem; a ECDSA
   # termina na ISRG Root X2, que muitos Androids dos vereadores ainda não têm. Certificado ECDSA de antes: troca já.
   local trocar=() ; if [ -s "$DADOS/tls/publico.crt" ] && ! openssl x509 -in "$DADOS/tls/publico.crt" -noout -text 2>/dev/null | grep -q 'rsaEncryption'; then
