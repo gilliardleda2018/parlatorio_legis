@@ -122,6 +122,43 @@ class PeloIp(unittest.TestCase):
             finally:
                 srv.parar()
 
+    def test_http_pelo_ip_vai_ao_cadeado(self):
+        import urllib.error
+        import urllib.request
+
+        class SemSeguir(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        abrir = urllib.request.build_opener(SemSeguir).open
+
+        def get(srv, host):
+            try:
+                with abrir(urllib.request.Request(srv.base + "/presidente?x=1", headers={"Host": host}), timeout=10) as r:
+                    return r.status, r.read().decode(), r.headers.get("Location")
+            except urllib.error.HTTPError as e:
+                return e.code, "", e.headers.get("Location")
+        with tempfile.TemporaryDirectory() as d:
+            crt = Path(d) / "publico.crt"
+            crt.write_text("x")
+            https = porta_livre()
+            srv = Servidor(HTTPS="auto", TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt), PORTA_HTTPS=str(https))
+            try:
+                st, corpo, _ = get(srv, "192.168.0.12")
+                self.assertEqual(st, 200)
+                self.assertIn(f'"https://{NOME}:{https}/presidente?x=1"', corpo)          # alcança o nome: cadeado
+                self.assertIn(f'"https://192.168.0.12:{https}/presidente?x=1"', corpo)    # não alcança: IP como antes
+                st, _, onde = get(srv, NOME)                                               # já no nome: 301 normal
+                self.assertEqual((st, onde), (301, f"https://{NOME}:{https}/presidente?x=1"))
+            finally:
+                srv.parar()
+            crt.unlink()                                                                   # sem certificado: 301 ao IP
+            srv = Servidor(HTTPS="auto", TLS_PUBLICO_NOME=NOME, TLS_PUBLICO_CERT=str(crt), PORTA_HTTPS=str(https))
+            try:
+                st, _, onde = get(srv, "192.168.0.12")
+                self.assertEqual((st, onde), (301, f"https://192.168.0.12:{https}/presidente?x=1"))
+            finally:
+                srv.parar()
+
     def test_porta_https_diferente_vai_no_destino(self):
         with tempfile.TemporaryDirectory() as d:
             crt = Path(d) / "publico.crt"

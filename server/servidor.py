@@ -3653,6 +3653,27 @@ class Manipulador(BaseHTTPRequestHandler):
         if host in ("localhost", "127.0.0.1", "::1", "") or caminho == "/certificado" or caminho.startswith(("/certificado.", "/certificado/")) \
                 or caminho.startswith("/.well-known/acme-challenge/") or caminho in ("/aovivo", "/radio.mp3"):
             return False
+        destino = self._destino_publico() if self.command in ("GET", "HEAD") else ""
+        if destino:
+            # Digitado pelo IP (http://192.168.0.12): vai direto ao endereço com cadeado, antes de o navegador mostrar
+            # "Não seguro". Aparelho que não alcança o nome público (sem internet/DNS) segue para https://IP como antes.
+            alvo, reserva = json.dumps(f"https://{destino}{self.path}"), json.dumps(f"https://{host}:{PORTA_HTTPS}{self.path}")
+            sonda = json.dumps(f"https://{destino}/marca/legis-icone.png?http-para-nome")
+            corpo = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+                     '<title>LEGIS</title><p style="font-family:sans-serif">Abrindo o LEGIS…</p><script>(function(){'
+                     'var c=new AbortController(),t=setTimeout(function(){c.abort()},3000);'
+                     f'fetch({sonda},{{mode:"no-cors",cache:"no-store",signal:c.signal}})'
+                     f'.then(function(){{clearTimeout(t);location.replace({alvo})}})'
+                     f'.catch(function(){{location.replace({reserva})}})}})()</script>'
+                     f'<noscript><a href={reserva}>Abrir o LEGIS</a></noscript>').encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(corpo)
+            return True
         self.send_response(308 if self.command == "POST" else 301)
         self.send_header("Location", f"https://{host}:{PORTA_HTTPS}{self.path}")
         self.send_header("Content-Length", "0")
