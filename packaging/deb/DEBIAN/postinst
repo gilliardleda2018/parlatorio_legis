@@ -206,10 +206,12 @@ if [ "$RADIO" = "true" ]; then
 fi
 
 # YouTube: o LEGIS adota a chave ao subir (só ela muda no painel depois); fica no legis.env, legível só pelo serviço
-if [ -n "$YT_CHAVE" ] || [ -n "$YT_LINK" ]; then
-  sed -i '/^LEGIS_YOUTUBE_\(CHAVE\|LINK\)=/d' "$ENVF"
-  [ -n "$YT_CHAVE" ] && printf 'LEGIS_YOUTUBE_CHAVE=%s\n' "$(printf %s "$YT_CHAVE" | tr -cd 'A-Za-z0-9_-')" >> "$ENVF"
-  [ -n "$YT_LINK" ] && printf 'LEGIS_YOUTUBE_LINK=%s\n' "$(printf %s "$YT_LINK" | tr -d ' \n')" >> "$ENVF"
+# o link segue sempre o da instalação (o pacote da Câmara define o dela, vazio quando não tem)
+sed -i '/^LEGIS_YOUTUBE_LINK=/d' "$ENVF"
+[ -n "$YT_LINK" ] && printf 'LEGIS_YOUTUBE_LINK=%s\n' "$(printf %s "$YT_LINK" | tr -d ' \n')" >> "$ENVF"
+if [ -n "$YT_CHAVE" ]; then
+  sed -i '/^LEGIS_YOUTUBE_CHAVE=/d' "$ENVF"
+  printf 'LEGIS_YOUTUBE_CHAVE=%s\n' "$(printf %s "$YT_CHAVE" | tr -cd 'A-Za-z0-9_-')" >> "$ENVF"
 fi
 unset YT_CHAVE
 
