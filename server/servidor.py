@@ -429,8 +429,11 @@ if _yt_env and S["_youtube"].get("env") != _yt_env:   # chave nova vinda da inst
         S["youtube"]["configurado"] = True
     except ValueError:
         print("LEGIS_YOUTUBE_CHAVE inválida: ignorada.", flush=True)
-if os.environ.get("LEGIS_YOUTUBE_LINK") and not S["youtube"].get("link"):
-    S["youtube"]["link"] = os.environ["LEGIS_YOUTUBE_LINK"].strip()[:300]
+_yt_link = os.environ.get("LEGIS_YOUTUBE_LINK", "").strip()[:300]
+if _yt_link and S["_youtube"].get("linkEnv") != _yt_link:   # link novo da instalação, adotado uma vez: apagar no
+    if "linkEnv" in S["_youtube"] or not S["youtube"].get("link"):   # painel vale (não volta ao reiniciar)
+        S["youtube"]["link"] = _yt_link
+    S["_youtube"]["linkEnv"] = _yt_link
 if RADIO_LOCAL and not S["transmissao"].get("configurada"):  # banco novo ou antigo: a rádio local já vem configurada
     S["transmissao"].update(configurada=True, local=True, publico="/radio.mp3", nome=f"{S['casa']['nome']} — Rádio")
     S["_transmissao"]["preset"] = "local"

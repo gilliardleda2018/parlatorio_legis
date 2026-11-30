@@ -193,7 +193,8 @@ class BancoDeOutraCidade(unittest.TestCase):
         texto = (RAIZ / "packaging/deb/DEBIAN/postinst").read_text()
         ini = texto.index("# Pacote de uma Câmara instalado")
         fim = texto.index("\nfi\n", texto.index("tinha o LEGIS de $ANTIGA", ini)) + 4
-        bloco = texto[ini:fim].replace("/usr/share/legis/cidade/dados.json", f"{d}/dados.json")
+        # nunca mexe no serviço de verdade da máquina que roda o teste (systemctl stop legis.service)
+        bloco = texto[ini:fim].replace("/usr/share/legis/cidade/dados.json", f"{d}/dados.json").replace("systemctl", ": systemctl")
         (Path(d) / "dados.json").write_text("{}")
         return subprocess.run(["bash", "-c", f"DADOS={d} MODELO_ARQ='' UF=ma MUNICIPIO='{municipio}' NOME={nome}\n{bloco}"],
                               capture_output=True, text=True)

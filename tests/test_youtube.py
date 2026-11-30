@@ -64,6 +64,28 @@ class ChaveDaInstalacao(unittest.TestCase):
         finally:
             s.parar()
 
+    def test_link_apagado_no_painel_nao_volta_ao_reiniciar(self):
+        L = "https://www.youtube.com/@outra/live"
+        with tempfile.TemporaryDirectory() as d:
+            banco = f"{d}/legis.db"
+            s = Servidor(LEGIS_YOUTUBE_LINK=L, PARLATORIO_BANCO=banco)
+            try:
+                self.assertEqual(s.estado()["youtube"]["link"], L)
+                self.assertNotIn("HTTP", s.acao(s.entrar("presidente"), "youtubeConfigurar", link=""))
+                self.assertEqual(s.estado()["youtube"]["link"], "")
+            finally:
+                s.parar()
+            s = Servidor(LEGIS_YOUTUBE_LINK=L, PARLATORIO_BANCO=banco)
+            try:
+                self.assertEqual(s.estado()["youtube"]["link"], "")   # apagado no painel: não volta
+            finally:
+                s.parar()
+            s = Servidor(LEGIS_YOUTUBE_LINK="https://www.youtube.com/@nova/live", PARLATORIO_BANCO=banco)
+            try:
+                self.assertEqual(s.estado()["youtube"]["link"], "https://www.youtube.com/@nova/live")   # link novo da instalação
+            finally:
+                s.parar()
+
 
 @unittest.skipUnless(TEM_FFMPEG, "precisa do ffmpeg com libx264")
 class TransmitirNoYoutube(unittest.TestCase):
