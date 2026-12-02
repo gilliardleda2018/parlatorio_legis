@@ -57,6 +57,14 @@ Cada parlamentar começa com um **PIN inicial aleatório e próprio** (6 dígito
 - Votar ou pedir destaque na sessão virtual exige confirmar o PIN. O app pode lembrar por 10 minutos, só naquela página.
 - Botão **PIN** no painel e no app para trocar quando quiser.
 
+### Acessos geridos pelo Controle Aggilli
+
+Com `CONTROLE_ECOSSISTEMA_CHAVE` (chave pública do ecossistema Aggilli), o Controle passa a listar, cadastrar,
+bloquear/liberar, dar PIN novo e excluir os acessos desta Câmara (Presidência e parlamentares) e a suspender a Câmara
+por inadimplência, pelas rotas assinadas `/v1/ecossistema/...`. Suspensa, ninguém entra e as sessões abertas param, com
+o aviso "Acesso suspenso por pendência financeira; fale com a Aggilli."; nada é apagado e reativar devolve tudo. Sem a
+variável, as rotas respondem 404. Detalhes, URL de cada Câmara e `LEGIS_ECOSSISTEMA_ID`: [docs/ECOSSISTEMA-USUARIOS.md](docs/ECOSSISTEMA-USUARIOS.md).
+
 ## Backup
 
 - Todo dia às 03:00 (`BACKUP_HORA`; vazio desliga), e também no primeiro início, o servidor grava `dados/backups/parlatorio-AAAAMMDD-HHMMSS.db.gz` com todo o banco: sessões, votos, projetos, imagens e auditoria. Guarda as últimas 14 cópias (`BACKUP_MANTER`) e copia as gravações novas para `dados/backups/gravacoes/`.
