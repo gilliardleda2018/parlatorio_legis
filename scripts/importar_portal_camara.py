@@ -123,36 +123,62 @@ def _mandatos_novos(corpo: str, hoje: tuple) -> dict | None:
 def ler_vereador(base: str, vid: int) -> dict | None:
     t = baixar(f"{base}/vereadores/{vid}")
     corpo = texto(re.sub(r"<script.*?</script>|<style.*?</style>", " ", t, flags=re.S))
-    m = re.search(r"Detalhe (.+?) Partido:\s*(\S*)", corpo)
-    if not m:
-        return None
     og = re.search(r'og:description" content="[^:]*:\s*([^"]+)"', t)
     civil = " ".join(html.unescape(og.group(1)).split()) if og else ""
-    trecho = m.group(1)
-    # o nome civil pode vir em maiúsculas no og e misto na página: procura sem diferenciar caixa nem espaços
-    achado = re.search(r"\s+".join(map(re.escape, civil.split())), trecho, re.I) if civil else None
-    curto = trecho[:achado.start()].strip() if achado and achado.start() > 0 else trecho.split("  ")[0].strip()
-    if achado:
-        civil = achado.group(0)   # a grafia da página (Aurean de Lima Barbalho), não a do og (AUREAN DE LIMA BARBALHO)
-    resto = trecho[achado.end():].strip() if achado else trecho
-    curto = re.sub(r"\s*(Vereador\(A\)|Presidente|Vice-Presidente|\d[ºª] Secretário)\s*-?\s*$", "", curto).strip() or civil
-    # layout antigo (ex.: Tuntum): "Vereador(A) - Vereador Em Exercício Partido: PSB"
-    cargo = re.search(r"(Presidente|Vice-Presidente|\d[ºª] Secretário|Vereador\(A\))\s*-\s*([^|]*?)$", resto)
-    partido = m.group(2) if m.group(2) and m.group(2) not in ("Produção", "Comissões", "Mandatos", "Filiação") else ""
-    em_exercicio = bool(cargo and cargo.group(2).strip())
-    cargo_atual = cargo.group(1).replace("Vereador(A)", "").strip() if cargo else ""
+    perfil = re.search(r'<h2\b[^>]*\bclass="vd-perfil__nome"[^>]*>(.*?)</h2>', t, re.S)
+    if perfil:
+        curto = texto(perfil.group(1))
+        nome_civil = re.search(r'<p\b[^>]*\bclass="vd-perfil__civil"[^>]*>(.*?)</p>', t, re.S)
+        civil = texto(nome_civil.group(1)) if nome_civil else civil
+        partido, cargo_atual, em_exercicio = "", "", False
+    else:
+        m = re.search(r"Detalhe (.+?) Partido:\s*(\S*)", corpo)
+        if not m:
+            return None
+        trecho = m.group(1)
+        # O nome civil pode vir em maiúsculas no OG e com a grafia usual no perfil.
+        achado = re.search(r"\s+".join(map(re.escape, civil.split())), trecho, re.I) if civil else None
+        curto = trecho[:achado.start()].strip() if achado and achado.start() > 0 else trecho.split("  ")[0].strip()
+        if achado:
+            civil = achado.group(0)
+        resto = trecho[achado.end():].strip() if achado else trecho
+        curto = re.sub(r"\s*(Vereador\(A\)|Presidente|Vice-Presidente|\d[ºª] Secretário)\s*-?\s*$", "", curto).strip() or civil
+        cargo = re.search(r"(Presidente|Vice-Presidente|\d[ºª] Secretário|Vereador\(A\))\s*-\s*([^|]*?)$", resto)
+        partido = m.group(2) if m.group(2) not in ("Produção", "Comissões", "Mandatos", "Filiação") else ""
+        em_exercicio = bool(cargo and cargo.group(2).strip())
+        cargo_atual = cargo.group(1).replace("Vereador(A)", "").strip() if cargo else ""
     novo = _mandatos_novos(corpo, time.localtime()[:3])
     if novo is not None:   # layout novo (ex.: Barra do Corda): a tabela de mandatos decide; o resto completa
         em_exercicio = novo["emExercicio"]
         cargo_atual = novo["cargo"] or (cargo_atual if em_exercicio else "")
         partido = novo["partido"] or partido
-    presenca = re.search(r"Presente em (\d+) sessões, representando ([\d,]+)%", corpo)
+    presenca = re.search(r"Presente em (?P<total>\d+) sessões, representando (?P<pct>[\d,]+)%", corpo)
     materias = re.search(r"Quantidade de (\d+) matérias", corpo)
+    if perfil:
+        # O primeiro cartão mostra o total da legislatura; o segundo é apenas o ano em exercício.
+        presenca = re.search(r"Presença nas sessões\s+(?P<pct>[\d,]+)%\s+(?P<total>\d+) de \d+ sessões", corpo)
+        materias = re.search(r"Matérias de autoria\s+(\d+)", corpo)
     return {"portalId": vid, "curto": curto, "civil": civil or curto, "partido": partido,
             "cargo": cargo_atual, "emExercicio": em_exercicio, "url": f"{base}/vereadores/{vid}",
-            "presencas": int(presenca.group(1)) if presenca else None,
-            "presencaPct": float(presenca.group(2).replace(",", ".")) if presenca else None,
+            "presencas": int(presenca["total"]) if presenca else None,
+            "presencaPct": float(presenca["pct"].replace(",", ".")) if presenca else None,
             "materias": int(materias.group(1)) if materias else None}
+
+
+def ids_vereadores(base: str) -> list[int]:
+    """Percorre as páginas da listagem no mesmo cookie do portal."""
+    pendentes, visitadas, ids = {0}, set(), set()
+    while pendentes:
+        pagina = min(pendentes)
+        pendentes.remove(pagina)
+        visitadas.add(pagina)
+        if len(visitadas) > 100:
+            raise ValueError("A paginação de vereadores do portal ultrapassou 100 páginas.")
+        t = baixar(f"{base}/vereadores" + (f"?pagina={pagina}" if pagina else ""))
+        ids.update(map(int, re.findall(r'href=["\']/vereadores/(\d+)["\']', t)))
+        paginas = set(map(int, re.findall(r'href=["\']\?pagina=(\d+)["\']', t)))
+        pendentes.update(paginas - visitadas)
+    return sorted(ids)
 
 
 def ler_materias(base: str, vid: int) -> list[dict]:
@@ -227,7 +253,21 @@ def areas(ementa: str) -> list[str]:
 
 
 def casar(portal: list[dict], existentes: list[dict]) -> dict[int, str]:
-    """Liga cada vereador do portal a um parlamentar já cadastrado (partido igual + nomes em comum)."""
+    """Prioriza o nome exato e inequívoco antes de usar o partido para desambiguar nomes parecidos."""
+    def nome(t):
+        return " ".join(re.findall(r"[a-z0-9]+", sem_acento(t)))
+
+    exatos = {}
+    for v in portal:
+        nomes = {nome(v["civil"]), nome(v["curto"])} - {""}
+        exatos[v["portalId"]] = [p["id"] for p in existentes if nome(p["nome"]) in nomes]
+    disputados = {}
+    for candidatos in exatos.values():
+        for pid in candidatos:
+            disputados[pid] = disputados.get(pid, 0) + 1
+    ligados = {vid: ids[0] for vid, ids in exatos.items() if len(ids) == 1 and disputados[ids[0]] == 1}
+    usados_v, usados_p = set(ligados), set(ligados.values())
+
     stop = {"de", "da", "do", "das", "dos", "e", "dr", "silva"}
     tok = lambda n: {w for w in re.findall(r"[a-z]+", sem_acento(n)) if w not in stop and len(w) > 2}
     pares = []
@@ -238,7 +278,6 @@ def casar(portal: list[dict], existentes: list[dict]) -> dict[int, str]:
             comum = tok(v["civil"] + " " + v["curto"]) & tok(p["nome"])
             pares.append((len(comum), v["portalId"], p["id"]))
     pares.sort(reverse=True)
-    ligados, usados_v, usados_p = {}, set(), set()
     for n, vid, pid in pares:
         if n and vid not in usados_v and pid not in usados_p:
             ligados[vid], usados_v, usados_p = pid, usados_v | {vid}, usados_p | {pid}
@@ -260,8 +299,7 @@ def main():
     if not banco.exists():
         sys.exit(f"{banco} não existe. Crie antes (ex.: scripts/tse_eleitos.py).")
 
-    lista = baixar(f"{base}/vereadores")
-    ids = sorted({int(x) for x in re.findall(r'href="/vereadores/(\d+)"', lista)})
+    ids = ids_vereadores(base)
     print(f"Portal: {len(ids)} vereadores listados")
     vereadores = [v for v in (ler_vereador(base, i) for i in ids) if v]
     for v in vereadores:

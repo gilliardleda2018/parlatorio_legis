@@ -51,6 +51,41 @@ class LayoutNovo(unittest.TestCase):
         self.assertEqual((v["curto"], v["civil"], v["partido"], v["emExercicio"], v["presencas"], v["materias"]),
                          ("Alan Noleto", "Alan Brito Noleto", "PSB", True, 20, 40))
 
+    def test_perfil_novo_sem_rotulo_partido(self):
+        mandatos = NOVO[NOVO.index("Informações dos mandatos"):]
+        perfil = ('<h2 class="vd-perfil__nome">Aurean Barbalho<i title="Em exercício"></i></h2>'
+                  '<p class="vd-perfil__civil">Aurean de Lima Barbalho</p>'
+                  'Presença nas sessões 53,01% 44 de 83 sessões Matérias de autoria 50 '
+                  'Presença nas sessões 80,00% 28 de 35 sessões Matérias de autoria 42 ' + mandatos)
+        with patch.object(imp, "baixar", return_value=perfil), \
+             patch.object(imp.time, "localtime", return_value=HOJE + (0,) * 6):
+            v = imp.ler_vereador("https://camara.example", 107)
+        self.assertEqual((v["curto"], v["civil"], v["partido"], v["emExercicio"]),
+                         ("Aurean Barbalho", "Aurean de Lima Barbalho", "PP", True))
+        self.assertEqual((v["presencas"], v["presencaPct"], v["materias"]), (44, 53.01, 50))
+
+    def test_lista_paginada_inclui_vereadores_e_ignora_repeticoes(self):
+        base = "https://camara.example"
+        paginas = {
+            f"{base}/vereadores": '<a href="/vereadores/107">Aurean</a><a href=\'?pagina=1\'>2</a>',
+            f"{base}/vereadores?pagina=1": '<a href="/vereadores/107">Aurean</a>'
+                                          '<a href="/vereadores/110">Cananeia</a>'
+                                          '<a href="?pagina=0">1</a><a href="?pagina=2">3</a>',
+            f"{base}/vereadores?pagina=2": '<a href=\'/vereadores/113\'>Eteldo</a><a href="?pagina=1">2</a>',
+        }
+        with patch.object(imp, "baixar", side_effect=paginas.__getitem__) as baixar:
+            self.assertEqual(imp.ids_vereadores(base), [107, 110, 113])
+        self.assertEqual(baixar.call_count, 3)
+
+    def test_nome_exato_inequivoco_preserva_vinculo_apos_mudanca_de_partido(self):
+        rubem = {"portalId": 130, "curto": "Rubem França", "civil": "Rubem José França",
+                 "partido": "MDB", "emExercicio": True}
+        eleitos = [{"id": "rubem", "nome": "Rubem Franca", "partido": "PSB"},
+                   {"id": "outro", "nome": "Rubem Silva", "partido": "MDB"}]
+        self.assertEqual(imp.casar([rubem], eleitos), {130: "rubem"})
+        eleitos[1]["nome"] = "Rubem França"
+        self.assertEqual(imp.casar([rubem], eleitos), {130: "outro"})
+
 
 if __name__ == "__main__":
     unittest.main()
