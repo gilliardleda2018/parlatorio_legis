@@ -19,10 +19,12 @@ import http.cookiejar
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 import unicodedata
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 
 AGENTE = "ParlatorioLegis/2 (+https://github.com/gilliardleda2018/parlatorio_legis)"
@@ -292,6 +294,46 @@ def casar(portal: list[dict], existentes: list[dict]) -> dict[int, str]:
     return ligados
 
 
+def coletar_perfis_ativos(base: str) -> dict:
+    """Baixa só perfis em exercício, sem fazer consultas a sessões ou matérias."""
+    por_pessoa = {}
+    for vid in ids_vereadores(base):
+        perfil = ler_vereador(base, vid)
+        if perfil and perfil["emExercicio"]:
+            # Os IDs vêm em ordem ascendente; prevalece o cadastro mais recente.
+            chave = " ".join(sem_acento(perfil["civil"]).split())
+            por_pessoa[chave] = perfil
+    if not por_pessoa:
+        raise ValueError("O portal não retornou perfis de vereadores em exercício.")
+    return {"portal": base, "perfis": list(por_pessoa.values())}
+
+
+def vincular_perfis(banco: Path, coleta: dict) -> int:
+    """Preenche vínculos ausentes no estado existente. O servidor deve estar parado."""
+    if not banco.is_file():
+        raise ValueError(f"Banco do LEGIS não encontrado: {banco}")
+    with closing(sqlite3.connect(banco)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        linha = db.execute("select json from estado where id = 1").fetchone()
+        estado = json.loads(linha[0]) if linha else {}
+        if (estado.get("casa") or {}).get("portal") != coleta["portal"]:
+            raise ValueError("O portal da Câmara mudou desde a coleta dos perfis.")
+        parlamentares = estado["parls"]
+        ocupados = {str(p["portalId"]) for p in parlamentares if p.get("portalId")}
+        perfis = {v["portalId"]: v for v in coleta["perfis"] if str(v["portalId"]) not in ocupados}
+        sem_perfil = {p["id"]: p for p in parlamentares if not p.get("portalId")}
+        ligados = casar(list(perfis.values()), list(sem_perfil.values()))
+        if not ligados and not ocupados and sem_perfil:
+            raise ValueError("Nenhum perfil do portal corresponde aos vereadores cadastrados.")
+        for vid, pid in ligados.items():
+            p, perfil = sem_perfil[pid], perfis[vid]
+            p["portalId"] = vid
+            p.setdefault("portal", {k: perfil[k] for k in ("url", "presencas", "presencaPct", "materias")})
+        if ligados:
+            db.execute("update estado set json = ? where id = 1", (json.dumps(estado, ensure_ascii=False),))
+    return len(ligados)
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -473,4 +515,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--coletar-perfis":
+        print(json.dumps(coletar_perfis_ativos(sys.argv[2]), ensure_ascii=False))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--vincular-perfis":
+        novos = vincular_perfis(Path(sys.argv[2]), json.load(sys.stdin))
+        print(f"portal: {novos} vínculo(s) de vereador acrescentado(s).")
+    else:
+        main()

@@ -183,7 +183,7 @@ PY2
     if [ -d /run/systemd/system ]; then systemctl stop legis.service || true; fi
     ANTES="$DADOS/legis.db.$(printf %s "$ANTIGA" | tr -c 'A-Za-z0-9' '-')$(date +%Y%m%d%H%M%S)"
     mv "$DADOS/legis.db" "$ANTES"
-    rm -f "$DADOS/legis.db-wal" "$DADOS/legis.db-shm" "$DADOS/.portal-importado"
+    rm -f "$DADOS/legis.db-wal" "$DADOS/legis.db-shm" "$DADOS/.portal-importado" "$DADOS/.portal-perfis-v1"
     echo "LEGIS: esta máquina tinha o LEGIS de $ANTIGA; o banco dela foi guardado em $ANTES"
   fi
 fi
@@ -253,8 +253,8 @@ if [ -d /run/systemd/system ]; then
     systemctl restart legis-radio.service || true
   fi
   systemctl enable avahi-daemon >/dev/null 2>&1 || true
-  PORTAL_PENDENTE=""   # Câmara com portal legislativomunicipal.com ainda não importado (sessões, matérias, ex-vereadores)
-  if [ ! -f "$DADOS/.portal-importado" ] && [ -f "$DADOS/legis.db" ] && \
+  PORTAL_PENDENTE=""   # Primeira importação, ou vínculo dos perfis após atualizar uma instalação antiga.
+  if { [ ! -f "$DADOS/.portal-importado" ] || [ ! -f "$DADOS/.portal-perfis-v1" ]; } && [ -f "$DADOS/legis.db" ] && \
      python3 -c "import json,sqlite3,sys; l=sqlite3.connect(sys.argv[1]).execute('select json from estado where id=1').fetchone(); sys.exit(0 if l and (json.loads(l[0]).get('casa') or {}).get('portal') else 1)" "$DADOS/legis.db" 2>/dev/null; then
     PORTAL_PENDENTE=1
   fi
