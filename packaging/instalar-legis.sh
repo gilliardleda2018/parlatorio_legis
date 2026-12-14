@@ -352,7 +352,7 @@ SUF=""; [ "${P_HTTPS:-443}" = 443 ] || SUF=":$P_HTTPS"
 HSUF=""; [ "${P_HTTP:-80}" = 80 ] || HSUF=":$P_HTTP"
 # endereço com cadeado (certificado Let's Encrypt tirado em segundo plano): nenhum aparelho instala nada
 L_NOME=$(grep -E '^LEGIS_NOME=' /etc/legis/legis.env 2>/dev/null | tail -1 | cut -d= -f2-)
-L_DOM=$(grep -E '^LEGIS_DOMINIO=' /etc/legis/legis.env 2>/dev/null | tail -1 | cut -d= -f2-)
+L_DOM=$(awk '/^LEGIS_DOMINIO=/ {sub(/^[^=]*=/, ""); valor=$0} END {print valor}' /etc/legis/legis.env)
 echo
 if [ -n "$L_NOME" ] && [ "${LEGIS_DOMINIO:-1}" != 0 ] && [ "${L_DOM:-1}" != 0 ]; then
   echo "  ${NEGRITO}Abra no navegador:  https://$L_NOME.local.aggillintelligence.com.br$SUF${FIM}"
