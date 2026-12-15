@@ -213,7 +213,7 @@ ip_da_maquina() {{ printf 192.168.0.6; }}'''
             chamadas = Path(f"{d}/chamadas").read_text().splitlines()
             self.assertEqual([c.split()[0] for c in chamadas], ["ip", "registrar", "ip"])
             self.assertIn("token-novo", chamadas[2])
-            self.assertIn('"porta_https": "8444"', chamadas[0])
+            self.assertIn('"porta_https": 8444', chamadas[0])
             self.assertEqual(Path(f"{d}/.dominio-porta-https").read_text(), "8444")
 
     def test_outro_erro_nao_troca_o_token(self):

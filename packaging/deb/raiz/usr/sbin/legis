@@ -55,7 +55,13 @@ controle() {   # controle CAMINHO JSON → corpo da resposta; falha com a mensag
   [ "$codigo" -lt 300 ] || { echo "Controle respondeu $codigo: $saida" >&2; return 1; }
   printf '%s' "$saida"
 }
-json() { python3 -c 'import json,sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' "$@"; }
+json() { python3 -c '
+import json, sys
+d = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+if "porta_https" in d:
+    d["porta_https"] = int(d["porta_https"])
+print(json.dumps(d))
+' "$@"; }
 token_dominio() {   # registra o nome desta Câmara no Controle na primeira vez (o token fica só aqui, legível pelo root)
   if [ ! -s "$TOKEN_DOMINIO" ]; then
     local r; r=$(controle registrar "$(json nome "$(nome_dominio)")") || return 1
