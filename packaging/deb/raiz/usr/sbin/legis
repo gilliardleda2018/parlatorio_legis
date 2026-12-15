@@ -63,12 +63,16 @@ token_dominio() {   # registra o nome desta Câmara no Controle na primeira vez 
   fi
   cat "$TOKEN_DOMINIO"
 }
-dominio_ip() {   # o nome passa a apontar para o IP atual desta máquina (só manda se mudou)
-  local ip ultimo; ip=$(ip_da_maquina); ultimo=$(cat "$DADOS/.dominio-ip" 2>/dev/null || true)
+dominio_ip() {   # informa IP e porta HTTPS desta máquina; só manda se algum dos dois mudou
+  local ip ultimo https ultima_porta; ip=$(ip_da_maquina); ultimo=$(cat "$DADOS/.dominio-ip" 2>/dev/null || true)
+  https=$(le PORTA_HTTPS "$ENVF"); https=${https:-443}
+  [[ "$https" =~ ^[0-9]+$ ]] && [ "$https" -ge 1 ] && [ "$https" -le 65535 ] || { echo "porta HTTPS inválida: $https" >&2; return 1; }
+  ultima_porta=$(cat "$DADOS/.dominio-porta-https" 2>/dev/null || true)
   [ -n "$ip" ] || { echo "sem IP na rede"; return 1; }
-  [ "$ip" != "$ultimo" ] || [ "${1:-}" = "--forcar" ] || return 0
-  controle ip "$(json nome "$(nome_dominio)" token "$(token_dominio)" ip "$ip")" >/dev/null || return 1
+  { [ "$ip" != "$ultimo" ] || [ "$https" != "$ultima_porta" ]; } || [ "${1:-}" = "--forcar" ] || return 0
+  controle ip "$(json nome "$(nome_dominio)" token "$(token_dominio)" ip "$ip" porta_https "$https")" >/dev/null || return 1
   printf '%s' "$ip" > "$DADOS/.dominio-ip"
+  printf '%s' "$https" > "$DADOS/.dominio-porta-https"
   echo "$(nome_dominio).$DOMINIO_ZONA → $ip"
 }
 dominio_ip_assumindo() {   # na instalação: se outra máquina de teste assumiu este nome, o token daqui não vale mais;

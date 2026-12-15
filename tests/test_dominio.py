@@ -184,7 +184,7 @@ class Comando(unittest.TestCase):
     def rodar_dominio_ip(self, d, respostas_ip):
         """controle falso: /ip responde na ordem de respostas_ip (código, corpo); /registrar devolve um token novo."""
         legis = Path(__file__).resolve().parent.parent / "packaging/deb/raiz/usr/sbin/legis"
-        Path(f"{d}/legis.env").write_text("LEGIS_NOME=tuntum\n")
+        Path(f"{d}/legis.env").write_text("LEGIS_NOME=tuntum\nPORTA_HTTPS=8444\n")
         Path(f"{d}/dominio.token").write_text("token-antigo\n")
         Path(f"{d}/.pins-enviados").write_text("x")
         falso = f'''
@@ -213,6 +213,8 @@ ip_da_maquina() {{ printf 192.168.0.6; }}'''
             chamadas = Path(f"{d}/chamadas").read_text().splitlines()
             self.assertEqual([c.split()[0] for c in chamadas], ["ip", "registrar", "ip"])
             self.assertIn("token-novo", chamadas[2])
+            self.assertIn('"porta_https": "8444"', chamadas[0])
+            self.assertEqual(Path(f"{d}/.dominio-porta-https").read_text(), "8444")
 
     def test_outro_erro_nao_troca_o_token(self):
         with tempfile.TemporaryDirectory() as d:
