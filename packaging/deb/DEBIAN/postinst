@@ -81,11 +81,11 @@ if getent group dialout >/dev/null && ! id -nG legis | grep -qw dialout; then us
 mkdir -p "$DADOS" "$ETC"
 chown legis:legis "$DADOS"; chmod 750 "$DADOS"
 
-porta_livre() { ! (ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "(^|:)$1\$"); }
 if [ ! -f "$ENVF" ]; then
+  PORTAS=$(python3 "$APP/scripts/portas_legis.py")
+  read -r HTTP HTTPS <<< "$PORTAS"
+  echo "LEGIS: portas disponíveis selecionadas — HTTP $HTTP, HTTPS $HTTPS."
   PIN=$(python3 -c "import secrets; print(str(secrets.randbelow(10**8)).zfill(8))")
-  HTTP=80;  porta_livre 80  || HTTP=8090
-  HTTPS=443; porta_livre 443 || HTTPS=8443
   IPS=$(hostname -I 2>/dev/null | tr ' ' ',' | sed 's/,$//')
   cat > "$ENVF" <<EOF
 # Configuração do LEGIS desta Câmara. Depois de mudar: sudo systemctl restart legis

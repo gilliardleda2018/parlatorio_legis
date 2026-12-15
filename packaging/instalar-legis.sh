@@ -97,7 +97,7 @@ for alvo in github.com servicodados.ibge.gov.br; do
 done
 for porta in 80 443; do
   if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "(^|:)$porta\$" && ! [ -f /etc/legis/legis.env ]; then
-    AVISOS+=("porta $porta já está em uso: o LEGIS usa a 8090/8443")
+    AVISOS+=("porta $porta já está em uso: o LEGIS procurará uma alternativa livre")
   fi
 done
 [ ${#AVISOS[@]} -eq 0 ] || printf '  Aviso: %s\n' "${AVISOS[@]}"
