@@ -1,6 +1,9 @@
 """Importador do portal legislativomunicipal.com: layout novo (Barra do Corda: tabela de mandatos e filiação) e
 antigo (Tuntum). Textos de página sintéticos, sem rede."""
 import importlib.util
+import json
+import sqlite3
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -85,6 +88,40 @@ class LayoutNovo(unittest.TestCase):
         self.assertEqual(imp.casar([rubem], eleitos), {130: "rubem"})
         eleitos[1]["nome"] = "Rubem França"
         self.assertEqual(imp.casar([rubem], eleitos), {130: "outro"})
+
+
+class VinculoNaAtualizacao(unittest.TestCase):
+    def test_acrescenta_vinculo_sem_reimportar_dados(self):
+        portal = "https://camara.legislativomunicipal.com"
+        rubem = {"id": "rubem", "nome": "Rubem França", "partido": "PSB", "fotoV": 123}
+        existente = {"id": "existente", "nome": "Ana Maria", "partido": "PT", "portalId": 129,
+                     "portal": {"materias": 99}}
+        estado = {"parls": [rubem, existente], "casa": {"portal": portal, "tema": "claro"},
+                  "cfg": {"tempo": 10}, "rodape": {"camara": {"email": "teste@example.invalid"}}}
+        perfil = {"portalId": 130, "curto": "Rubem França", "civil": "Rubem José França", "partido": "MDB",
+                  "emExercicio": True, "url": f"{portal}/vereadores/130",
+                  "presencas": 12, "presencaPct": 80.0, "materias": 7}
+        perfis = [perfil, {**perfil, "portalId": 129, "curto": "Ana Maria", "civil": "Ana Maria"},
+                  {**perfil, "portalId": 131, "curto": "Pessoa desconhecida", "civil": "Pessoa desconhecida",
+                   "partido": "PP"}]
+        with tempfile.TemporaryDirectory() as pasta:
+            banco = Path(pasta) / "legis.db"
+            with sqlite3.connect(banco) as db:
+                db.executescript("create table estado(id integer primary key,json text);"
+                                 "create table sessoes(id text,json text);"
+                                 "create table projetos(id text,json text);"
+                                 "insert into sessoes values ('s1','original');"
+                                 "insert into projetos values ('m1','original');")
+                db.execute("insert into estado values (1,?)", (json.dumps(estado),))
+                db.commit()
+                self.assertEqual(imp.vincular_perfis(banco, {"portal": portal, "perfis": perfis}), 1)
+                self.assertEqual(imp.vincular_perfis(banco, {"portal": portal, "perfis": perfis}), 0)
+                novo = json.loads(db.execute("select json from estado where id=1").fetchone()[0])
+                self.assertEqual(db.execute("select * from sessoes").fetchall(), [("s1", "original")])
+                self.assertEqual(db.execute("select * from projetos").fetchall(), [("m1", "original")])
+        esperado = {**rubem, "portalId": 130, "portal": {k: perfil[k] for k in (
+            "url", "presencas", "presencaPct", "materias")}}
+        self.assertEqual(novo, {**estado, "parls": [esperado, existente]})
 
 
 if __name__ == "__main__":

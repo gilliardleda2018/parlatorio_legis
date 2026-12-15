@@ -224,12 +224,32 @@ importar_portal() {   # sessões, matérias, ex-vereadores e presença do portal
   local ok=0
   if runuser -u legis -- env PARLATORIO_BANCO="$DADOS/legis.db" TRANSCRICAO=0 BACKUP_HORA= \
        python3 -u "$APP/scripts/importar_portal_camara.py" "$url" "$DADOS/legis.db"; then   # -u: o log mostra o andamento
-    touch "$DADOS/.portal-importado"; ok=1; echo "portal: importado"
+    touch "$DADOS/.portal-importado" "$DADOS/.portal-perfis-v1"; ok=1; echo "portal: importado"
   else
     echo "portal: a importação falhou (o portal está no ar?). Tente de novo com  sudo legis importar-portal"
   fi
   [ -d /run/systemd/system ] && systemctl start legis.service
   [ "$ok" = 1 ]
+}
+
+vincular_perfis_portal() {
+  local url="$1" coleta ok=0 servico_ativo=0
+  coleta=$(mktemp) || return 1
+  echo "portal: coletando os perfis para vincular aos vereadores cadastrados..."
+  if ! runuser -u legis -- python3 "$APP/scripts/importar_portal_camara.py" --coletar-perfis "$url" > "$coleta"; then
+    rm -f "$coleta"
+    return 1
+  fi
+  if systemctl is-active --quiet legis.service; then
+    if ! systemctl stop legis.service; then rm -f "$coleta"; return 1; fi
+    servico_ativo=1
+  fi
+  if runuser -u legis -- python3 "$APP/scripts/importar_portal_camara.py" --vincular-perfis "$DADOS/legis.db" < "$coleta"; then
+    ok=1
+  fi
+  rm -f "$coleta"
+  if [ "$servico_ativo" = 1 ]; then systemctl start legis.service || return 1; fi
+  [ "$ok" = 1 ] && touch "$DADOS/.portal-perfis-v1"
 }
 
 extras() {
@@ -245,9 +265,14 @@ extras() {
     ( dominio ) 2>&1 | sed -u 's/^/[endereço] /' || true
     pins_enviar || true   # PINs iniciais no Controle (só o admin vê), para o guia de instalação
   fi
-  # primeiro os dados reais do portal da Câmara (uma vez só; depois, sudo legis importar-portal atualiza)
-  if [ ! -f "$DADOS/.portal-importado" ] && [ -n "$(portal_do_banco)" ]; then
-    importar_portal || true
+  local portal
+  portal=$(portal_do_banco)
+  if [ -n "$portal" ]; then
+    if [ ! -f "$DADOS/.portal-importado" ]; then
+      importar_portal "$portal" || true
+    elif [ ! -f "$DADOS/.portal-perfis-v1" ]; then
+      vincular_perfis_portal "$portal" || echo "portal: não foi possível vincular os perfis nesta tentativa."
+    fi
   fi
   # videoconferência, IA e internet precisam do Docker respondendo: liga e espera (até 1 min) antes de começar
   if command -v docker >/dev/null && ! docker info >/dev/null 2>&1; then
