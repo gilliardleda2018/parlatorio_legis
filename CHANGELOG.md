@@ -19,6 +19,11 @@
 - Licença AGPL-3.0 aplicada: `LICENSE`, cabeçalhos SPDX, seção no README, link "Código-fonte (AGPL-3.0)" no rodapé
   público e o texto da licença no `.deb` (`/usr/share/doc/legis/copyright`).
 - Tuntum: comentário de "congelada" corrigido (a Câmara é regenerada a cada versão) e `portal.url` fixo.
+- CSP sem `'unsafe-inline'`: nonce por resposta nos `<script>` das páginas e os 215 handlers inline (`onclick`,
+  `oninput`, `onchange`, `onsubmit`) trocados por `public/eventos.js`. Conferido no Chrome headless: nenhuma violação
+  de CSP nem erro de JS no painel, no app do vereador e nas páginas públicas; login, presença, voto e diálogos funcionam.
+- Assinatura Ed25519 dos pacotes (`packaging/assinatura.sh`, `packaging/gerar-chave-assinatura.sh`): `.sha256.sig` nas
+  releases e conferência nos instaladores quando a chave pública existe.
 
 ### Acessos geridos pelo Controle Aggilli (aggilli-ecossistema-v1)
 

@@ -83,7 +83,10 @@ ROTULO=$(dpkg-deb -f "$DEB" X-Legis-Cidade)
 SAIDA="$OBRA/publicar"; mkdir -p "$SAIDA"
 cp "$DEB" "$SAIDA/legis-${SLUG}_all.deb"
 (cd "$SAIDA" && sha256sum "legis-${SLUG}_all.deb" > "legis-${SLUG}_all.deb.sha256")
-install -m 0755 packaging/instalar-legis.sh "$SAIDA/instalar-legis.sh"
+. packaging/assinatura.sh
+assinar "$SAIDA/legis-${SLUG}_all.deb.sha256"
+instalador_com_chave "$SAIDA/instalar-legis.sh"
+CHAVE=""; [ -s packaging/chave-assinatura.pub ] && CHAVE=$(tr -d ' \n' < packaging/chave-assinatura.pub)
 cp "$PASTA"legis-"$SLUG"-completo-*.tar.gz "$SAIDA/legis-${SLUG}-completo.tar.gz"
 BASE="https://github.com/$REPO/releases/download/camara-$SLUG"
 SHA_INSTALADOR=$(sha256sum "$SAIDA/instalar-legis.sh" | cut -d' ' -f1)   # conferido antes de executar
@@ -102,6 +105,15 @@ T=\$(mktemp -d)
 echo "== LEGIS de \$ROTULO: baixando o pacote do GitHub..."
 baixar "$BASE/legis-${SLUG}_all.deb" "\$T/legis-${SLUG}_all.deb"
 baixar "$BASE/legis-${SLUG}_all.deb.sha256" "\$T/legis-${SLUG}_all.deb.sha256"
+CHAVE="$CHAVE"   # chave pública da Aggilli (packaging/chave-assinatura.pub); vazia: pacotes ainda sem assinatura
+if [ -n "\$CHAVE" ]; then
+  command -v openssl >/dev/null || apt-get install -y -q openssl >/dev/null
+  baixar "$BASE/legis-${SLUG}_all.deb.sha256.sig" "\$T/sig.b64" || { echo "Sem a assinatura do pacote: instalação recusada."; exit 1; }
+  printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "\$CHAVE" > "\$T/pub.pem"
+  base64 -d "\$T/sig.b64" > "\$T/sig" && openssl pkeyutl -verify -rawin -pubin -inkey "\$T/pub.pem" \
+    -in "\$T/legis-${SLUG}_all.deb.sha256" -sigfile "\$T/sig" >/dev/null 2>&1 || { echo "A assinatura do pacote não confere."; exit 1; }
+  echo "   assinatura da Aggilli conferida"
+fi
 (cd "\$T" && sha256sum -c "legis-${SLUG}_all.deb.sha256" >/dev/null) || { echo "O pacote baixado não confere (SHA-256)."; exit 1; }
 echo "   pacote conferido (SHA-256), versão $VERSAO"
 baixar "$BASE/instalar-legis.sh" "\$T/instalar-legis.sh"

@@ -27,6 +27,7 @@ jobs:
       - name: Testes e versão geral
         env:
           GH_TOKEN: ${{ github.token }}
+          LEGIS_CHAVE_ASSINATURA: ${{ secrets.LEGIS_CHAVE_ASSINATURA }}   # assina os .sha256 (packaging/assinatura.sh)
           CI: "true"
         run: |
           TITULO=$(git log -1 --format=%s)
@@ -34,6 +35,7 @@ jobs:
       - name: Pacotes das Câmaras
         env:
           GH_TOKEN: ${{ github.token }}
+          LEGIS_CHAVE_ASSINATURA: ${{ secrets.LEGIS_CHAVE_ASSINATURA }}   # assina os .sha256 (packaging/assinatura.sh)
         run: |
           # 1) cidades do repositório (cidades/<nome>/camara.json): criar uma pasta já publica a Câmara.
           #    Congeladas ("congelada": true) ficam de fora: só se atualizam de propósito, com --forcar.
