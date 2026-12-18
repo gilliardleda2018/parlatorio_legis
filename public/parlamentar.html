@@ -61,6 +61,7 @@
   .pauta-item.atual { border-left-color: var(--destaque); box-shadow: 0 0 0 2px var(--destaque-suave) }
   .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 <nav class="nav"><div class="menu">
@@ -69,7 +70,7 @@
 </div></nav>
 
 <main id="login" class="oculto">
-  <form class="cartao login" onsubmit="event.preventDefault(); entrar()">
+  <form class="cartao login" data-on-submit="UI:parlamentar_1">
     <div class="selo-legis" style="width:min(200px,65%);margin:0 auto 4px"><img class="legis-auto" src="/marca/legis-claro.webp" alt="LEGIS — Sistema de Gestão Parlamentar"></div>
     <img data-logo src="/marca/legis-icone.png" alt="">
     <h1 style="font-size:21px">Acesso do parlamentar</h1>
@@ -90,19 +91,19 @@
   <div id="anuncio" class="so-leitor" aria-live="assertive"></div>
   <div id="videoCartao" class="cartao oculto" style="padding:10px">
     <div class="grupo" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-      <b>Sessão remota</b><span id="videoMic"></span><button class="botao pq fantasma" onclick="sairVideo()">Sair do vídeo</button></div>
+      <b>Sessão remota</b><span id="videoMic"></span><button class="botao pq fantasma" data-on-click="UI:parlamentar_2">Sair do vídeo</button></div>
     <div id="videoBox" style="height:320px;border-radius:10px;overflow:hidden;background:#000"></div>
   </div>
   <div id="conteudoApp" class="coluna"></div>
   <details class="cartao neutro" id="cartaoRegimento" style="margin-top:12px">
     <summary style="cursor:pointer;font-weight:700">📖 Pergunte ao Regimento</summary>
-    <form class="grupo" style="margin-top:10px" onsubmit="event.preventDefault(); perguntarRegimento()">
+    <form class="grupo" style="margin-top:10px" data-on-submit="UI:parlamentar_3">
       <input class="campo" id="rgPergunta" placeholder="Ex.: quanto tempo tenho no Grande Expediente?" style="flex:1;min-width:160px" maxlength="400">
       <button class="botao principal">Perguntar</button></form>
     <div id="rgResposta" class="detalhe" style="margin-top:8px"></div>
   </details>
 </main>
-<dialog id="dlgPropor"><form method="dialog" class="coluna" style="gap:12px" onsubmit="return false" id="formPropor"></form></dialog>
+<dialog id="dlgPropor"><form method="dialog" class="coluna" style="gap:12px" data-on-submit="UI:parlamentar_4" id="formPropor"></form></dialog>
 
 <script src="/comum.js"></script>
 <script src="/passkey.js"></script>
@@ -147,19 +148,19 @@ function desenhar() {
   const bloqueio = S.cfg.exigePresenca && !presente;
 
   let html = `<div class="cartao"><div class="eu">${avatar(p)}<div class="nm"><b>${esc(p.nome)}</b>${sigla(p.partido)}</div>
-    <button class="botao pq fantasma" onclick="PL.exigirTrocaPin('parlamentar', true)" title="Trocar meu PIN">🔑 Trocar PIN</button>
-    <button class="botao pq fantasma" onclick="alternarAcessivel()" aria-pressed="${document.documentElement.classList.contains('acessivel')}" title="Letras maiores e contraste alto">Aa</button>
-    <button class="botao pq fantasma" onclick="PL.sair('parlamentar').then(()=>location.reload())">Sair</button></div>
+    <button class="botao pq fantasma" ${on('click', function (ev, el) { PL.exigirTrocaPin('parlamentar', true); })} title="Trocar meu PIN">🔑 Trocar PIN</button>
+    <button class="botao pq fantasma" ${on('click', function (ev, el) { alternarAcessivel(); })} aria-pressed="${document.documentElement.classList.contains('acessivel')}" title="Letras maiores e contraste alto">Aa</button>
+    <button class="botao pq fantasma" ${on('click', function (ev, el) { PL.sair('parlamentar').then(()=>location.reload()); })}>Sair</button></div>
     <div class="status" style="margin-top:12px">
       <div class="grupo">${PL.micChip(eu.pid)}${S.congelado ? '<span class="chip interr"><span class="ponto"></span>Sessão congelada</span>' : ''}</div>
       ${presente ? '<span class="chip sim">✓ Presença registrada</span>'
-        : S.cfg.presencaCelular ? `<button class="botao ok gr" onclick="A('presenca')">Registrar presença</button>` : '<span class="chip ambar">Presença não registrada — procure a secretaria</span>'}
+        : S.cfg.presencaCelular ? `<button class="botao ok gr" ${on('click', function (ev, el) { A('presenca'); })}>Registrar presença</button>` : '<span class="chip ambar">Presença não registrada — procure a secretaria</span>'}
     </div></div>`;
 
   if (S.remoto?.ativo && !PL.temVideo()) {
     html += `<div class="cartao" style="border-top-color:var(--azul)"><h2>Sessão remota ativa</h2>
       <p class="detalhe" style="margin-top:0">Participe por vídeo: sua presença fica registrada como remota. O microfone abre quando a presidência conceder a palavra.</p>
-      <button class="botao azul gr" style="width:100%" onclick="entrarVideo()">🎥 Entrar na sessão remota</button></div>`;
+      <button class="botao azul gr" style="width:100%" ${on('click', function (ev, el) { entrarVideo(); })}>🎥 Entrar na sessão remota</button></div>`;
   }
 
   if (falando || apartando) {
@@ -174,13 +175,13 @@ function desenhar() {
       <p style="margin:0 0 12px"><b>${esc(v.numero)}</b> — ${esc(v.ementa)}</p>
       ${travado ? '<p class="chip sim" style="margin:0">✓ Voto registrado</p>'
         : `<div class="votar">${['sim', 'nao', 'abst'].map(x => `<button class="botao ${x} ${meuVoto === x ? 'escolhido' : ''}" ${bloqueio ? 'disabled' : ''}
-            onclick="votar('${x}')">${PL.VOTOS[x]}</button>`).join('')}</div>
+            ${on('click', function (ev, el) { votar(`${x}`); })}>${PL.VOTOS[x]}</button>`).join('')}</div>
           ${meuVoto ? `<p class="detalhe">Seu voto: <b>${PL.VOTOS[meuVoto]}</b>. Você pode mudar enquanto a votação estiver aberta.</p>` : ''}
           ${v.tipo === 'secreta' ? '<p class="detalhe">Votação secreta: o voto não pode ser alterado depois de confirmado.</p>' : ''}`}
       ${v.tipo === 'nominal' ? PL.orientacoesHtml(v) : ''}
       ${v.tipo === 'nominal' && p.lider ? (() => { const b = PL.bancada(p), atual = (v.orientacoes || {})[b]?.o;
         return `<div style="margin-top:10px"><div class="detalhe">Como líder, oriente a bancada <b>${esc(b)}</b>:</div><div class="grupo" style="margin-top:6px">${Object.entries(PL.ORIENTACOES).map(([k, n]) =>
-          `<button class="botao pq ${atual === k ? 'principal' : ''}" onclick="orientar('${k}')">${n}</button>`).join('')}${atual ? `<button class="botao pq fantasma" onclick="orientar('')">Retirar</button>` : ''}</div></div>`; })() : ''}
+          `<button class="botao pq ${atual === k ? 'principal' : ''}" ${on('click', function (ev, el) { orientar(`${k}`); })}>${n}</button>`).join('')}${atual ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { orientar(''); })}>Retirar</button>` : ''}</div></div>`; })() : ''}
     </div>`;
   } else if (v && !v.aberta) {
     html += `<div class="cartao neutro"><h2>Resultado</h2><b>${esc(v.numero)}</b>: <span class="chip ${v.resultado === 'aprovada' ? 'sim' : v.resultado === 'rejeitada' ? 'nao' : 'ambar'}">${PL.SITUACOES[v.resultado]}</span></div>`;
@@ -195,15 +196,15 @@ function desenhar() {
   html += `<div class="cartao"><h2>Pedir a palavra</h2>
     ${pos >= 0 ? `<p style="margin:0 0 12px">Você é o <b>${pos + 1}º inscrito</b> em ${esc(fase(S.faseAtual).nome)}.</p>` : ''}
     <div class="acoes">
-      ${pos >= 0 ? `<button class="botao largo fantasma" onclick="A('sairFila')">Cancelar minha inscrição</button>`
-        : `<button class="botao principal largo" ${bloqueio || pediu('inscricao') || falando ? 'disabled' : ''} onclick="A('pedir',{tipo:'inscricao'})">${pediu('inscricao') ? 'Inscrição solicitada…' : 'Inscrever-me em ' + esc(fase(S.faseAtual).nome)}</button>`}
-      <button class="botao" ${bloqueio || pediu('aparte') || !o?.start || falando ? 'disabled' : ''} onclick="A('pedir',{tipo:'aparte'})">${pediu('aparte') ? 'Aparte solicitado…' : 'Pedir aparte'}</button>
-      <button class="botao" ${bloqueio || pediu('ordem') ? 'disabled' : ''} onclick="A('pedir',{tipo:'ordem'})">${pediu('ordem') ? 'Solicitada…' : 'Questão de ordem'}</button>
-      <button class="botao largo" ${bloqueio || pediu('pelaordem') ? 'disabled' : ''} onclick="A('pedir',{tipo:'pelaordem'})">${pediu('pelaordem') ? 'Pela ordem solicitado…' : 'Pela ordem'}</button>
+      ${pos >= 0 ? `<button class="botao largo fantasma" ${on('click', function (ev, el) { A('sairFila'); })}>Cancelar minha inscrição</button>`
+        : `<button class="botao principal largo" ${bloqueio || pediu('inscricao') || falando ? 'disabled' : ''} ${on('click', function (ev, el) { A('pedir',{tipo:'inscricao'}); })}>${pediu('inscricao') ? 'Inscrição solicitada…' : 'Inscrever-me em ' + esc(fase(S.faseAtual).nome)}</button>`}
+      <button class="botao" ${bloqueio || pediu('aparte') || !o?.start || falando ? 'disabled' : ''} ${on('click', function (ev, el) { A('pedir',{tipo:'aparte'}); })}>${pediu('aparte') ? 'Aparte solicitado…' : 'Pedir aparte'}</button>
+      <button class="botao" ${bloqueio || pediu('ordem') ? 'disabled' : ''} ${on('click', function (ev, el) { A('pedir',{tipo:'ordem'}); })}>${pediu('ordem') ? 'Solicitada…' : 'Questão de ordem'}</button>
+      <button class="botao largo" ${bloqueio || pediu('pelaordem') ? 'disabled' : ''} ${on('click', function (ev, el) { A('pedir',{tipo:'pelaordem'}); })}>${pediu('pelaordem') ? 'Pela ordem solicitado…' : 'Pela ordem'}</button>
     </div>
     ${bloqueio ? '<p class="detalhe">Registre sua presença para pedir a palavra e votar.</p>' : ''}
     ${meus.length ? `<div style="margin-top:12px">${meus.map(x => `<div class="pend"><span>${PL.TIPOS[x.tipo]} <small class="suave">· aguardando o presidente</small></span>
-      <button class="botao pq fantasma" onclick="A('cancelarPedido',{id:'${x.id}'})">Cancelar</button></div>`).join('')}</div>` : ''}
+      <button class="botao pq fantasma" ${on('click', function (ev, el) { A('cancelarPedido',{id:`${x.id}`}); })}>Cancelar</button></div>`).join('')}</div>` : ''}
   </div>`;
 
   if (aba !== 'plenario') return;
@@ -248,14 +249,14 @@ function desenharVirtualParl() {
           <p style="margin:4px 0 8px;font-size:14px">${esc(it.ementa)}</p>
           ${it.resultado ? `<span class="chip ${it.resultado === 'aprovada' ? 'sim' : it.resultado === 'rejeitada' ? 'nao' : 'ambar'}">${it.resultado === 'destacado' ? 'Destacado para a sessão presencial' : PL.SITUACOES[it.resultado]}</span>`
             : destacado ? `<span class="chip interr">Destacado por ${it.destaques.map(d => esc(parl(d).nome)).join(', ')} — vai à sessão presencial</span>`
-            : v.status === 'aberta' ? `<div class="votar" style="grid-template-columns:1fr 1fr 1fr">${['sim', 'nao', 'abst'].map(x => `<button class="botao ${x} ${meu === x ? 'escolhido' : ''}" style="min-height:52px;font-size:17px" onclick="votarVirtual('${v.id}','${it.id}','${x}','${esc(it.numero)}')">${PL.VOTOS[x]}</button>`).join('')}</div>
+            : v.status === 'aberta' ? `<div class="votar" style="grid-template-columns:1fr 1fr 1fr">${['sim', 'nao', 'abst'].map(x => `<button class="botao ${x} ${meu === x ? 'escolhido' : ''}" style="min-height:52px;font-size:17px" ${on('click', function (ev, el) { votarVirtual(`${v.id}`,`${it.id}`,`${x}`,`${it.numero}`); })}>${PL.VOTOS[x]}</button>`).join('')}</div>
               ${meu ? `<p class="detalhe" style="margin:6px 0 0">Seu voto: <b>${PL.VOTOS[meu]}</b></p>` : ''}` : ''}
           ${v.status !== 'agendada' ? `<div class="detalhe tnum" style="margin-top:6px">Parcial: sim ${c.sim} · não ${c.nao} · abst. ${c.abst}</div>` : ''}
           ${it.manifestacoes.length ? `<details style="margin-top:6px;font-size:13px"><summary class="suave" style="cursor:pointer">${it.manifestacoes.length} manifestação(ões)</summary>${it.manifestacoes.map(m => `<p style="margin:6px 0"><b>${esc(m.nome)}</b> <small class="suave">${dtv(m.ts)}</small><br>${esc(m.texto)}</p>`).join('')}</details>` : ''}
           ${v.status === 'aberta' && !destacado && !it.resultado ? `<details style="margin-top:8px"><summary class="suave" style="cursor:pointer;font-size:13px">Manifestar-se ou pedir destaque</summary>
-            <textarea class="campo" rows="3" style="margin-top:8px" placeholder="Sua manifestação por escrito (fica pública e vai para a ata)" oninput="rascunhos['${it.id}']=this.value">${esc(rascunhos[it.id] || '')}</textarea>
-            <div class="grupo" style="margin-top:6px"><button class="botao pq" onclick="manifestar('${v.id}','${it.id}')">Enviar manifestação</button>
-            <button class="botao pq fantasma" onclick="destacar('${v.id}','${it.id}')">Pedir destaque</button></div></details>` : ''}
+            <textarea class="campo" rows="3" style="margin-top:8px" placeholder="Sua manifestação por escrito (fica pública e vai para a ata)" ${on('input', function (ev, el) { rascunhos[`${it.id}`]=el.value; })}>${esc(rascunhos[it.id] || '')}</textarea>
+            <div class="grupo" style="margin-top:6px"><button class="botao pq" ${on('click', function (ev, el) { manifestar(`${v.id}`,`${it.id}`); })}>Enviar manifestação</button>
+            <button class="botao pq fantasma" ${on('click', function (ev, el) { destacar(`${v.id}`,`${it.id}`); })}>Pedir destaque</button></div></details>` : ''}
         </div>`;
       }).join('') || '<p class="vazio">Sem itens.</p>'}
     </div>`).join('') : '<div class="cartao neutro"><p class="vazio" style="margin:0">Nenhuma sessão virtual no momento.</p></div>';
@@ -310,15 +311,15 @@ function desenharIdeias() {
   $('conteudoApp').innerHTML = `
     <div class="cartao"><h2>Seu perfil</h2>
       <p class="detalhe" style="margin-top:0">As sugestões usam suas áreas, os temas que você escrever, o texto dos seus projetos, o que você salva ou descarta e as lacunas da cidade.</p>
-      <div class="opcoes">${Object.entries(R.areas).filter(([k]) => k !== 'outros').map(([k, v]) => `<button class="${R.interesses.includes(k) ? 'on' : ''}" onclick="alternarInteresse('${k}')" aria-pressed="${R.interesses.includes(k)}">${esc(v)}</button>`).join('')}</div>
+      <div class="opcoes">${Object.entries(R.areas).filter(([k]) => k !== 'outros').map(([k, v]) => `<button class="${R.interesses.includes(k) ? 'on' : ''}" ${on('click', function (ev, el) { alternarInteresse(`${k}`); })} aria-pressed="${R.interesses.includes(k)}">${esc(v)}</button>`).join('')}</div>
       <label class="rot" style="margin-top:12px">Temas que você defende (palavras ou frases)
         <textarea class="campo" id="temas" rows="2" placeholder="Ex.: hortas nas escolas, ciclovias, primeira infância, combate à fome">${esc(R.temas)}</textarea></label>
       <small class="suave" id="temasStatus"></small></div>
-    <div class="opcoes" role="group" aria-label="Filtro">${[['', 'Todas'], ['Brasil', 'No Brasil'], ['Mundo', 'No mundo'], ['salvas', `★ Salvas (${R.itens.filter(i => i.feedback === 'salvo').length})`]].map(([k, v]) => `<button class="${escopo === k ? 'on' : ''}" onclick="escopo='${k}';desenharIdeias()">${v}</button>`).join('')}</div>
+    <div class="opcoes" role="group" aria-label="Filtro">${[['', 'Todas'], ['Brasil', 'No Brasil'], ['Mundo', 'No mundo'], ['salvas', `★ Salvas (${R.itens.filter(i => i.feedback === 'salvo').length})`]].map(([k, v]) => `<button class="${escopo === k ? 'on' : ''}" ${on('click', function (ev, el) { escopo=`${k}`;desenharIdeias(); })}>${v}</button>`).join('')}</div>
     ${lista.length ? '' : `<div class="cartao neutro"><p class="vazio" style="margin:0">${escopo === 'salvas' ? 'Você ainda não salvou nenhuma ideia. Use ☆ Salvar nos cartões.' : 'Nenhuma ideia neste filtro.'}</p></div>`}
     ${lista.map(i => `<article class="cartao ideia ${i.situacao || i.feedback === 'descartado' ? 'neutro' : ''}" ${i.feedback === 'descartado' ? 'style="opacity:.6"' : ''}>
       <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h3>${esc(i.titulo)}</h3><div class="local">${esc(i.local)} · ${i.escopo === 'Mundo' ? 'experiência internacional' : 'experiência brasileira'}</div></div>
-        <button class="botao pq ${i.feedback === 'salvo' ? 'principal' : 'fantasma'}" onclick="darFeedback('${i.id}','${i.feedback === 'salvo' ? '' : 'salvo'}')" aria-pressed="${i.feedback === 'salvo'}">${i.feedback === 'salvo' ? '★ Salva' : '☆ Salvar'}</button></div>
+        <button class="botao pq ${i.feedback === 'salvo' ? 'principal' : 'fantasma'}" ${on('click', function (ev, el) { darFeedback(`${i.id}`,`${i.feedback === 'salvo' ? '' : 'salvo'}`); })} aria-pressed="${i.feedback === 'salvo'}">${i.feedback === 'salvo' ? '★ Salva' : '☆ Salvar'}</button></div>
       <div class="afinidade" title="Nota de recomendação para você"><span class="barra"><i style="width:${i.nota}%"></i></span><b>${i.nota}</b></div>
       <ul>${i.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
       ${i.parecido ? `<p class="chip ambar" style="margin:4px 0;white-space:normal">Já existe projeto parecido na cidade: ${esc(i.parecido.numero)} (${SIT_PROJ[i.parecido.situacao] || i.parecido.situacao})</p>` : ''}
@@ -329,11 +330,11 @@ function desenharIdeias() {
       <div class="rotulo">Como propor na Câmara</div><p>${esc(i.instrumento)}</p>
       <details class="fontes"><summary class="rotulo" style="cursor:pointer">Fontes (${i.fontes.length})</summary>${i.fontes.map(f => `<a href="${esc(PL.urlSegura(f.url))}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>`).join('')}</details>
       <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">${i.situacao === 'proposto_por_voce' ? '<span class="chip sim">✓ Você já propôs</span>'
-        : `<button class="botao principal" onclick="abrirProposta('${i.id}')">Propor este projeto</button>${i.situacao === 'proposto_por_outro' ? '<p class="detalhe" style="margin:0">Outro parlamentar já apresentou proposta inspirada nesta prática.</p>' : ''}`}
-        ${i.feedback === 'descartado' ? `<button class="botao pq fantasma" onclick="darFeedback('${i.id}','')">Voltar a recomendar</button>`
-          : `<button class="botao pq fantasma" onclick="darFeedback('${i.id}','descartado')">Não me interessa</button>`}</div>
+        : `<button class="botao principal" ${on('click', function (ev, el) { abrirProposta(`${i.id}`); })}>Propor este projeto</button>${i.situacao === 'proposto_por_outro' ? '<p class="detalhe" style="margin:0">Outro parlamentar já apresentou proposta inspirada nesta prática.</p>' : ''}`}
+        ${i.feedback === 'descartado' ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { darFeedback(`${i.id}`,''); })}>Voltar a recomendar</button>`
+          : `<button class="botao pq fantasma" ${on('click', function (ev, el) { darFeedback(`${i.id}`,'descartado'); })}>Não me interessa</button>`}</div>
     </article>`).join('')}
-    ${descartadas.length ? `<button class="botao fantasma" onclick="verDescartadas=!verDescartadas;desenharIdeias()">${verDescartadas ? 'Esconder' : 'Mostrar'} ${descartadas.length} ideia(s) descartada(s)</button>` : ''}
+    ${descartadas.length ? `<button class="botao fantasma" ${on('click', function (ev, el) { verDescartadas=!verDescartadas;desenharIdeias(); })}>${verDescartadas ? 'Esconder' : 'Mostrar'} ${descartadas.length} ideia(s) descartada(s)</button>` : ''}
     <p class="detalhe" style="text-align:center">Catálogo de boas práticas pesquisado em novembro de 2026. Confira as fontes antes de citar números.</p>`;
   $('temas').onchange = async () => {
     $('temasStatus').textContent = 'Salvando…';
@@ -363,8 +364,8 @@ function abrirProposta(id) {
     </div>
     <label class="rot">Justificativa (opcional)<textarea class="campo" id="pJust" rows="4" placeholder="Por que a cidade precisa disso? Dados locais, bairros, público…"></textarea></label>
     <p class="detalhe" style="margin:0">Instrumento sugerido: ${esc(i.instrumento)}</p>
-    <div class="grupo" style="justify-content:flex-end"><button class="botao fantasma" onclick="dlgPropor.close()">Cancelar</button>
-      <button class="botao principal" onclick="enviarProposta('${id}')">Enviar proposta</button></div>`;
+    <div class="grupo" style="justify-content:flex-end"><button class="botao fantasma" ${on('click', function (ev, el) { dlgPropor.close(); })}>Cancelar</button>
+      <button class="botao principal" ${on('click', function (ev, el) { enviarProposta(`${id}`); })}>Enviar proposta</button></div>`;
   dlgPropor.showModal();
 }
 async function enviarProposta(id) {
@@ -381,7 +382,7 @@ function desenharMinhas() {
         <span class="chip ${p.situacao === 'aprovada' ? 'sim' : p.situacao === 'rejeitada' ? 'nao' : p.situacao === 'proposta' ? 'ambar' : ''}">${SIT_PROJ[p.situacao] || p.situacao}</span></div>
       <p style="margin:8px 0">${esc(p.ementa)}</p>
       ${p.origem ? `<p class="detalhe" style="margin:0">Inspirado em: ${esc(titulo(p.origem) || p.origem)}</p>` : ''}
-      ${p.situacao === 'proposta' ? `<button class="botao pq fantasma" style="margin-top:10px" onclick="if(confirm('Retirar esta proposta?'))A('retirarProposta',{id:'${p.id}'}).then(carregarIdeias)">Retirar proposta</button>` : ''}
+      ${p.situacao === 'proposta' ? `<button class="botao pq fantasma" style="margin-top:10px" ${on('click', function (ev, el) { if(confirm('Retirar esta proposta?'))A('retirarProposta',{id:`${p.id}`}).then(carregarIdeias); })}>Retirar proposta</button>` : ''}
     </div>`).join('') : '<div class="cartao neutro"><p class="vazio" style="margin:0">Você ainda não tem projetos ou propostas. Veja a aba “Ideias de projetos”.</p></div>';
 }
 
@@ -458,5 +459,13 @@ iniciar();
 <script src="/recibo.js"></script>
 <script src="/emendas.js"></script>
 <script src="/tramitacao.js"></script>
+<script>/* ações dos botões fixos desta página (eventos.js) */
+Object.assign(window.UI, {
+  parlamentar_1(ev, el) { ev.preventDefault(); entrar(); },
+  parlamentar_2(ev, el) { sairVideo(); },
+  parlamentar_3(ev, el) { ev.preventDefault(); perguntarRegimento(); },
+  parlamentar_4(ev, el) { return false; },
+});
+</script>
 </body>
 </html>

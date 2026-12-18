@@ -28,10 +28,10 @@ function desenharResumo() {
       ${semIa ? 'Sem IA configurada no servidor: o rascunho lista quem falou, por quanto tempo e o resultado.' : `Motor: <b>${esc(PL.estado.iaMotor)}</b>.`}
       É sempre rascunho: revise e marque cada item como revisado; a ata em PDF indica o que ainda não foi revisado.</p>
     <div class="grupo" style="margin-bottom:10px">
-      <button class="botao principal" ${rodando ? 'disabled' : ''} onclick="gerarResumo()">${res ? 'Gerar de novo' : 'Gerar rascunho'}</button>
+      <button class="botao principal" ${rodando ? 'disabled' : ''} ${on('click', function (ev, el) { gerarResumo(); })}>${res ? 'Gerar de novo' : 'Gerar rascunho'}</button>
       ${rodando ? `<span class="chip ambar">gerando… ${job.feitos || 0}/${job.total || '?'}</span>` : ''}
       ${job?.erro && job.sessao === $('rsSessao').value ? `<span class="n-fim">${esc(job.erro)}</span>` : ''}
-      <a class="botao fantasma" href="#" onclick="event.preventDefault();abrirAta('${$('rsSessao').value}')">Abrir ata em PDF</a>
+      <a class="botao fantasma" href="#" ${on('click', function (ev, el) { ev.preventDefault();abrirAta(`${$('rsSessao').value}`); })}>Abrir ata em PDF</a>
     </div>
     ${res ? res.itens.map(i => `<div class="cartao neutro" style="margin-bottom:10px" data-chave="${esc(i.chave)}">
         <div class="grupo" style="justify-content:space-between;align-items:center"><b>${esc(i.titulo)}</b>
@@ -39,7 +39,7 @@ function desenharResumo() {
         <textarea class="campo" rows="5" style="margin-top:8px;font:inherit;line-height:1.5">${esc(i.texto)}</textarea>
         <div class="grupo" style="justify-content:space-between;margin-top:6px"><small class="suave">${esc(i.motor || '')}</small>
           <span><label class="linha" style="display:inline-flex">Revisado <input type="checkbox" ${i.revisado ? 'checked' : ''}></label>
-          <button class="botao pq" onclick="salvarItemResumo(this)">Salvar</button></span></div></div>`).join('')
+          <button class="botao pq" ${on('click', function (ev, el) { salvarItemResumo(el); })}>Salvar</button></span></div></div>`).join('')
       : '<p class="vazio">Nenhum rascunho ainda para esta sessão.</p>'}`;
 }
 async function gerarResumo() {
@@ -101,18 +101,18 @@ async function gerirConsulta(id) {
     <label class="rot">Texto integral do projeto (cada artigo começando com “Art. 1º”, “Art. 2º”…)
       <textarea class="campo" id="cpTexto" rows="10" style="font:inherit;line-height:1.5">${esc(p.texto || '')}</textarea></label>
     <div class="grupo" style="justify-content:space-between"><small class="suave">${d.artigos.length} dispositivo(s) reconhecido(s)</small>
-      <button class="botao pq" onclick="salvarTextoProjeto('${id}')">Salvar texto</button></div>
+      <button class="botao pq" ${on('click', function (ev, el) { salvarTextoProjeto(`${id}`); })}>Salvar texto</button></div>
     <div class="cartao neutro" style="padding:12px">
       <b>Consulta pública</b> <span class="chip ${d.aberta ? 'sim' : ''}">${d.aberta ? 'aberta' : c.desde ? 'encerrada' : 'não aberta'}</span>
       <div class="grupo" style="margin-top:8px;align-items:end">
         <label class="rot">Aberta até<input class="campo" type="date" id="cpPrazo" value="${prazo}"></label>
-        <button class="botao pq ${d.aberta ? '' : 'principal'}" onclick="abrirConsulta('${id}', ${!d.aberta})">${d.aberta ? 'Encerrar consulta' : 'Abrir consulta'}</button>
+        <button class="botao pq ${d.aberta ? '' : 'principal'}" ${on('click', function (ev, el) { abrirConsulta(`${id}`, (!d.aberta)); })}>${d.aberta ? 'Encerrar consulta' : 'Abrir consulta'}</button>
         ${c.desde ? `<a class="botao pq fantasma" href="/participe#${id}" target="_blank" rel="noopener">Ver página pública</a>` : ''}
       </div></div>
     <div class="cartao neutro" style="padding:12px"><b>Anexo (PDF, aparece no celular dos vereadores e na consulta)</b>
       <div class="grupo" style="margin-top:8px;align-items:center">${p.anexo ? `<a href="/anexo/${id}.pdf?v=${p.anexo.v}" target="_blank" rel="noopener">${esc(p.anexo.nome)}</a>
-        <button class="botao pq fantasma" onclick="enviarAnexo('${id}', null)">Remover</button>` : '<span class="suave">Nenhum anexo.</span>'}
-        <input type="file" accept="application/pdf" onchange="enviarAnexo('${id}', this.files[0])"></div></div>
+        <button class="botao pq fantasma" ${on('click', function (ev, el) { enviarAnexo(`${id}`, null); })}>Remover</button>` : '<span class="suave">Nenhum anexo.</span>'}
+        <input type="file" accept="application/pdf" ${on('change', function (ev, el) { enviarAnexo(`${id}`, el.files[0]); })}></div></div>
     <h3 style="font-size:15px;margin:6px 0 0">Contribuições (${d.comentarios.length})</h3>
     ${d.comentarios.length ? Object.entries(porArtigo).map(([art, lista]) => `<div><b style="font-size:13px">${esc(rot[art] || 'Comentário geral')}</b>
       ${lista.map(x => `<div class="cartao neutro" style="padding:10px;margin-top:6px;${x.oculto ? 'opacity:.5' : ''}">
@@ -122,8 +122,8 @@ async function gerirConsulta(id) {
         <div class="grupo" style="margin-top:6px">
           <select class="campo" style="width:auto">${Object.entries(d.situacoes).map(([k, v]) => `<option value="${k}" ${x.resposta?.situacao === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <input class="campo" placeholder="Resposta ao cidadão" style="flex:1;min-width:180px" value="${esc(x.resposta?.texto || '')}">
-          <button class="botao pq" onclick="responderContribuicao(this,'${x.id}','${id}')">Responder</button>
-          <button class="botao pq fantasma" onclick="ocultarContribuicao('${x.id}', ${!x.oculto}, '${id}')">${x.oculto ? 'Mostrar' : 'Ocultar'}</button></div>
+          <button class="botao pq" ${on('click', function (ev, el) { responderContribuicao(el,`${x.id}`,`${id}`); })}>Responder</button>
+          <button class="botao pq fantasma" ${on('click', function (ev, el) { ocultarContribuicao(`${x.id}`, (!x.oculto), `${id}`); })}>${x.oculto ? 'Mostrar' : 'Ocultar'}</button></div>
       </div>`).join('')}</div>`).join('') : '<p class="vazio">Nenhuma contribuição ainda.</p>'}`,
     () => {}, 'Fechar');
   dlg.addEventListener('close', () => dlg.classList.remove('largo'), { once: true });
@@ -162,7 +162,7 @@ async function carregarRadio() {
   $('rdEstado').innerHTML = `<span class="chip sim">${d.ouvintes} ouvinte(s) agora</span>`;
   const mb = b => (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
   $('rdLista').innerHTML = d.arquivos.length ? '<table class="tab">' + d.arquivos.map(a => `<tr><td>${esc(a.nome)}</td><td class="tnum suave">${mb(a.bytes)}</td>
-      <td style="text-align:right"><button class="botao pq fantasma" onclick="removerProgramacao('${esc(a.nome).replace(/'/g, "\\'")}')">Remover</button></td></tr>`).join('') + '</table>'
+      <td style="text-align:right"><button class="botao pq fantasma" ${on('click', function (ev, el) { removerProgramacao(`${a.nome}`); })}>Remover</button></td></tr>`).join('') + '</table>'
     : '<p class="vazio">Nenhum áudio na programação: fora das sessões a rádio fica em silêncio.</p>';
 }
 async function enviarProgramacao(arquivos) {
@@ -250,9 +250,9 @@ async function carregarPerguntas() {
   $('pqLista').innerHTML = lista.length ? lista.map(p => `<div class="contrib" style="margin-top:8px;${p.situacao === 'recusada' ? 'opacity:.45' : ''}">
       <span class="chip ${p.situacao === 'pendente' ? 'ambar' : p.situacao === 'recusada' ? 'nao' : 'sim'}" style="float:right">${p.id === telao ? '📺 no telão' : p.situacao}</span>
       <b>${esc(p.nome)}</b>${p.bairro ? ' · ' + esc(p.bairro) : ''}<div style="margin:4px 0">${esc(p.texto)}</div>
-      <div class="grupo">${p.situacao === 'pendente' ? `<button class="botao pq ok" onclick="A('perguntaModerar',{id:'${p.id}',situacao:'aprovada'})">Aprovar</button><button class="botao pq fantasma" onclick="A('perguntaModerar',{id:'${p.id}',situacao:'recusada'})">Recusar</button>` : ''}
-        ${p.situacao === 'aprovada' || p.situacao === 'respondida' ? (p.id === telao ? `<button class="botao pq" onclick="A('perguntaTelao',{})">Tirar do telão</button>` : `<button class="botao pq principal" onclick="A('perguntaTelao',{id:'${p.id}'})">📺 Mostrar no telão</button>`)
-          + (p.situacao === 'aprovada' ? `<button class="botao pq fantasma" onclick="A('perguntaModerar',{id:'${p.id}',situacao:'respondida'})">Marcar respondida</button>` : '') : ''}</div></div>`).join('')
+      <div class="grupo">${p.situacao === 'pendente' ? `<button class="botao pq ok" ${on('click', function (ev, el) { A('perguntaModerar',{id:`${p.id}`,situacao:'aprovada'}); })}>Aprovar</button><button class="botao pq fantasma" ${on('click', function (ev, el) { A('perguntaModerar',{id:`${p.id}`,situacao:'recusada'}); })}>Recusar</button>` : ''}
+        ${p.situacao === 'aprovada' || p.situacao === 'respondida' ? (p.id === telao ? `<button class="botao pq" ${on('click', function (ev, el) { A('perguntaTelao',{}); })}>Tirar do telão</button>` : `<button class="botao pq principal" ${on('click', function (ev, el) { A('perguntaTelao',{id:`${p.id}`}); })}>📺 Mostrar no telão</button>`)
+          + (p.situacao === 'aprovada' ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { A('perguntaModerar',{id:`${p.id}`,situacao:'respondida'}); })}>Marcar respondida</button>` : '') : ''}</div></div>`).join('')
     : '<p class="vazio" style="margin:6px 0 0">Nenhuma pergunta nesta sessão.</p>';
 }
 PL.aoMudar(S => {
@@ -275,8 +275,8 @@ async function carregarIdeias() {
       <div style="white-space:pre-wrap;margin:4px 0;font-size:14px">${esc(i.texto)}</div>
       ${i.resposta ? `<div class="detalhe">Resposta: ${esc(i.resposta.texto)}</div>` : ''}
       <div class="grupo" style="margin-top:6px"><select class="campo" style="width:auto"><option value="virou_projeto">Virou projeto</option><option value="meta">Em análise</option><option value="arquivada">Arquivada</option><option value="aberta">Reabrir para apoios</option></select>
-        <input class="campo" placeholder="Resposta pública ao cidadão" style="flex:1;min-width:180px"><button class="botao pq" onclick="responderIdeia(this,'${i.id}')">Responder</button>
-        <button class="botao pq fantasma" onclick="A('ideiaOcultar',{id:'${i.id}',oculta:${!i.oculta}})">${i.oculta ? 'Mostrar' : 'Ocultar'}</button></div></div>`).join('')
+        <input class="campo" placeholder="Resposta pública ao cidadão" style="flex:1;min-width:180px"><button class="botao pq" ${on('click', function (ev, el) { responderIdeia(el,`${i.id}`); })}>Responder</button>
+        <button class="botao pq fantasma" ${on('click', function (ev, el) { A('ideiaOcultar',{id:`${i.id}`,oculta:(!i.oculta)}); })}>${i.oculta ? 'Mostrar' : 'Ocultar'}</button></div></div>`).join('')
     : '<p class="vazio">Nenhuma ideia enviada ainda.</p>';
 }
 function responderIdeia(botao, id) {
@@ -313,7 +313,7 @@ async function verAnalise(id) {
         ${a.observacoes ? `<div><b>Pontos para a comissão conferir (IA)</b><ul style="margin:4px 0">${a.observacoes.map(o => `<li>${esc(o)}</li>`).join('')}</ul></div>` : ''}
         <label class="rot">Resumo em linguagem simples ${a.revisada ? '(público nas enquetes)' : '(revise e edite; só aparece ao público depois de revisado)'}
           <textarea class="campo" id="anResumo" rows="4" placeholder="Escreva um resumo simples para o cidadão">${esc(a.resumo || '')}</textarea></label>
-        <div class="grupo"><button class="botao pq fantasma" onclick="A('projetoAnalisar',{id:'${id}'}).then(()=>setTimeout(()=>verAnalise('${id}'),800))">Gerar de novo</button></div>`}`;
+        <div class="grupo"><button class="botao pq fantasma" ${on('click', function (ev, el) { A('projetoAnalisar',{id:`${id}`}).then(()=>setTimeout(()=>verAnalise(`${id}`),800)); })}>Gerar de novo</button></div>`}`;
   if (!dlg.open) dlg.showModal();
   if (a && a.emAndamento) analiseTimer = setTimeout(() => { if (dlg.open && analiseAberta === id) verAnalise(id); }, 3000);
 }
@@ -336,7 +336,7 @@ async function carregarNormas() {
   $('nmEstado').innerHTML = r.normas.length ? `<span class="chip sim">${r.normas.length} norma(s)</span>` : '<span class="chip">nenhuma</span>';
   if (!r.pdf) $('nmArquivo').accept = 'text/plain,.txt,.md';
   $('nmLista').innerHTML = r.normas.map(n => `<div class="linha" style="margin-top:6px"><span><b>${esc(n.nome)}</b> <span class="suave">· ${n.artigos} artigos</span></span>
-    <button class="botao pq fantasma" onclick="if(confirm('Remover ${esc(n.nome)}?'))A('normaRemover',{id:'${n.id}'}).then(carregarNormas)">Remover</button></div>`).join('');
+    <button class="botao pq fantasma" ${on('click', function (ev, el) { if(confirm(`Remover ${n.nome}?`))A('normaRemover',{id:`${n.id}`}).then(carregarNormas); })}>Remover</button></div>`).join('');
 }
 async function salvarNorma() {
   const f = $('nmArquivo').files[0], args = { nome: $('nmNome').value || 'Regimento Interno', texto: $('nmTexto').value };

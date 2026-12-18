@@ -87,6 +87,7 @@
   #dica { position: fixed; pointer-events: none; background: var(--cartao2); color: var(--texto); padding: 8px 10px; border-radius: 8px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 50; display: none; max-width: 260px }
   .vazio { color: var(--suave) }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 <nav class="nav"><div class="menu">
@@ -336,7 +337,7 @@ function desenharParlamentares() {
     const x = a[ordem.col] ?? -1, y = b[ordem.col] ?? -1;
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (ordem.asc ? 1 : -1);
   });
-  $('tabParl').innerHTML = `<tr>${cols.map(([k, t, c]) => `<th class="${c || ''}" onclick="ordenar('${k}')" aria-sort="${ordem.col === k ? (ordem.asc ? 'ascending' : 'descending') : 'none'}">${t}${ordem.col === k ? (ordem.asc ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>` +
+  $('tabParl').innerHTML = `<tr>${cols.map(([k, t, c]) => `<th class="${c || ''}" ${on('click', function (ev, el) { ordenar(`${k}`); })} aria-sort="${ordem.col === k ? (ordem.asc ? 'ascending' : 'descending') : 'none'}">${t}${ordem.col === k ? (ordem.asc ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>` +
     lista.map(p => `<tr><td><a href="/parlamentares/${p.id}" style="color:var(--texto)">${esc(p.nome)}</a>${p.membro ? '' : ' <small class="suave">(ex-membro)</small>'}</td><td>${sigla(p.partido)}</td>
       <td>${blocoTag(p.bloco)}</td><td class="n"><b>${p.atuacaoNota ?? '—'}</b></td>
       <td class="n">${p.presencaPct == null ? '—' : p.presencaPct + '%'}<span class="mini"><i style="width:${p.presencaPct || 0}%"></i></span></td>

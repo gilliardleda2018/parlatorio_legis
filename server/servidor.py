@@ -3856,14 +3856,17 @@ class Manipulador(BaseHTTPRequestHandler):
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
                  ".json": "application/json", ".webmanifest": "application/manifest+json"}
         dados = alvo.read_bytes()
+        nonce = ""
         if alvo.suffix == ".html":
             dados = self._levar_ao_nome_publico(dados)
+            nonce = secrets.token_urlsafe(16)   # um por resposta: só os <script> desta página rodam
+            dados = re.sub(rb"<script(?=[\s>])", b'<script nonce="' + nonce.encode() + b'"', dados)
         self.send_response(200)
         self.send_header("Content-Type", tipos.get(alvo.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(dados)))
         self.send_header("Cache-Control", "no-cache")
         if alvo.suffix == ".html":
-            self._cabecalhos_seguranca()
+            self._cabecalhos_seguranca(nonce)
         self.end_headers()
         self.wfile.write(dados)
 
@@ -3893,16 +3896,18 @@ class Manipulador(BaseHTTPRequestHandler):
         i = dados.lower().find(b"</head>")
         return dados[:i] + script + dados[i:] if i >= 0 else script + dados
 
-    def _cabecalhos_seguranca(self):
+    def _cabecalhos_seguranca(self, nonce: str = ""):
         """Nenhum outro site põe as telas num iframe (clique escondido em "encerrar votação") e só rodam scripts
-        daqui, do VLibras e do Jitsi da sessão remota."""
+        daqui, do VLibras e do Jitsi da sessão remota. Sem 'unsafe-inline': onclick="…" e <script> injetados não
+        rodam; os blocos <script> da própria página levam o nonce desta resposta (public/eventos.js cuida dos botões)."""
         with trava:
             jitsi = urlparse(str(S["remoto"].get("servidor") or ""))
         origem_jitsi = f"{jitsi.scheme}://{jitsi.netloc}" if jitsi.scheme in ("http", "https") and \
             re.fullmatch(r"[A-Za-z0-9.\-:\[\]]+", jitsi.netloc or "") else ""
         self.send_header("Content-Security-Policy",
                          "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; "
-                         f"script-src 'self' 'unsafe-inline' https://vlibras.gov.br https://*.vlibras.gov.br {origem_jitsi}".strip())
+                         f"script-src 'self'{f" 'nonce-{nonce}'" if nonce else ''} https://vlibras.gov.br "
+                         f"https://*.vlibras.gov.br {origem_jitsi}".strip())
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")

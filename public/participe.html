@@ -33,6 +33,7 @@
   .pergunta { border-left: 3px solid var(--destaque); padding: 6px 0 6px 12px; margin-top: 10px }
   @media (max-width: 640px) { .barras div { grid-template-columns: 1fr 48px } .barras div i { grid-column: 1 / -1 } }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 <nav class="nav"><div class="menu">
@@ -47,7 +48,7 @@
   <section class="cartao" id="ao-vivo-cartao" hidden>
     <h2 id="ao-vivo">Perguntas ao vivo<span class="esp"></span><span class="chip sim">recebendo agora</span></h2>
     <p class="detalhe" style="margin-top:0" id="avTitulo"></p>
-    <form class="form-contrib" onsubmit="event.preventDefault(); perguntar(this)">
+    <form class="form-contrib" data-on-submit="UI:participe_1">
       <div class="linha2"><input class="campo" aria-label="Seu nome" name="nome" placeholder="Seu nome" required minlength="3" maxlength="80" autocomplete="name">
         <input class="campo" aria-label="Bairro ou povoado (opcional)" name="bairro" placeholder="Bairro ou povoado (opcional)" maxlength="60"></div>
       <textarea class="campo" aria-label="Sua pergunta à Câmara (até 500 caracteres)" name="texto" rows="2" placeholder="Sua pergunta à Câmara (até 500 caracteres)" required minlength="10" maxlength="500"></textarea>
@@ -73,7 +74,7 @@
     <h2>Ideia Legislativa<span class="esp"></span><span class="chip" id="ideiaMeta"></span></h2>
     <p class="detalhe" style="margin-top:0" id="ideiaExplica"></p>
     <details><summary class="botao principal" style="display:inline-flex;cursor:pointer">💡 Propor uma ideia</summary>
-      <form class="form-contrib" onsubmit="event.preventDefault(); proporIdeia(this)">
+      <form class="form-contrib" data-on-submit="UI:participe_2">
         <input class="campo" aria-label="Título da ideia (ex.: Iluminação na praça do Centro)" name="titulo" placeholder="Título da ideia (ex.: Iluminação na praça do Centro)" required minlength="8" maxlength="120">
         <textarea class="campo" aria-label="Explique a ideia: o problema, a proposta e quem ganha com ela" name="texto" rows="4" placeholder="Explique a ideia: o problema, a proposta e quem ganha com ela" required minlength="30" maxlength="3000"></textarea>
         <div class="linha2"><input class="campo" aria-label="Seu nome" name="nome" placeholder="Seu nome" required minlength="3" maxlength="80" autocomplete="name">
@@ -146,17 +147,17 @@ function contribuicoes(chave) {
   return lista.map(c => `<div class="contrib" ${c.oculto ? 'style="opacity:.5"' : ''}>
       <b>${esc(c.nome)}</b>${c.bairro ? ' · ' + esc(c.bairro) : ''} <span class="suave">· ${data(c.criado)}</span>
       <div style="white-space:pre-wrap;margin:4px 0">${esc(c.texto)}</div>
-      <button class="botao pq fantasma" onclick="apoiar('${c.id}', this)" aria-label="Apoiar esta contribuição">👍 Apoiar (${c.apoios})</button>
+      <button class="botao pq fantasma" ${on('click', function (ev, el) { apoiar(`${c.id}`, el); })} aria-label="Apoiar esta contribuição">👍 Apoiar (${c.apoios})</button>
       ${c.resposta ? `<div class="resp"><span class="chip ${c.resposta.situacao === 'acatada' ? 'sim' : c.resposta.situacao === 'nao_acatada' ? 'nao' : 'ambar'}">${esc(D.situacoes[c.resposta.situacao])}</span>
         <b>${esc(c.resposta.autor)}</b>: ${esc(c.resposta.texto)}</div>` : ''}
       ${D.podeResponder ? `<div class="grupo" style="margin-top:8px"><select class="campo" style="width:auto" aria-label="Situação da resposta">${Object.entries(D.situacoes).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-        <input class="campo" aria-label="Resposta ao cidadão" placeholder="Resposta ao cidadão" style="flex:1;min-width:160px"><button class="botao pq" onclick="responder(this,'${c.id}')">Responder</button></div>` : ''}
+        <input class="campo" aria-label="Resposta ao cidadão" placeholder="Resposta ao cidadão" style="flex:1;min-width:160px"><button class="botao pq" ${on('click', function (ev, el) { responder(el,`${c.id}`); })}>Responder</button></div>` : ''}
     </div>`).join('');
 }
 function formulario(chave) {
   if (!D.projeto.aberta) return '';
   return `<details><summary class="botao pq" style="display:inline-flex;cursor:pointer;margin-top:8px">Comentar ${chave === 'geral' ? 'o projeto' : 'este artigo'}</summary>
-    <form class="form-contrib" onsubmit="event.preventDefault(); comentar(this, '${chave}')">
+    <form class="form-contrib" ${on('submit', function (ev, el) { ev.preventDefault(); comentar(el, `${chave}`); })}>
       <div class="linha2"><input class="campo" aria-label="Seu nome" name="nome" placeholder="Seu nome" required minlength="3" maxlength="80" autocomplete="name">
         <input class="campo" aria-label="Bairro ou povoado (opcional)" name="bairro" placeholder="Bairro ou povoado (opcional)" maxlength="60"></div>
       <textarea class="campo" aria-label="Sua sugestão ou comentário" name="texto" rows="3" placeholder="Sua sugestão ou comentário" required minlength="10" maxlength="2000"></textarea>
@@ -204,7 +205,7 @@ async function carregarEnquetes() {
   $('enqLista').innerHTML = ENQ.projetos.length ? ENQ.projetos.map(p => `<div class="enq" id="enq-${p.id}">
       <b>${esc(p.numero)}</b> <span class="suave">· ${esc(p.autor || '')}</span><div style="margin-top:2px">${esc(p.ementa)}</div>
       ${p.resumo ? `<div class="detalhe" style="margin-top:4px">📝 <b>Em linguagem simples:</b> ${esc(p.resumo)}</div>` : ''}
-      <div class="ops">${Object.entries(ENQ.opcoes).map(([k, n]) => `<button class="botao pq ${p.meuVoto === k ? 'escolhida' : ''}" onclick="votarEnquete('${p.id}','${k}')">${n}</button>`).join('')}</div>
+      <div class="ops">${Object.entries(ENQ.opcoes).map(([k, n]) => `<button class="botao pq ${p.meuVoto === k ? 'escolhida' : ''}" ${on('click', function (ev, el) { votarEnquete(`${p.id}`,`${k}`); })}>${n}</button>`).join('')}</div>
       <div class="barras" id="bar-${p.id}">${p.meuVoto ? '' : `<small class="suave">${p.enquete} participação(ões). Responda para ver o resultado.</small>`}</div></div>`).join('')
     : '<p class="vazio">Nenhum projeto em tramitação no momento.</p>';
   for (const p of ENQ.projetos.filter(p => p.meuVoto)) mostrarEnquete(p.id, await fetch('/api/enquete/' + p.id).then(r => r.json()));
@@ -233,7 +234,7 @@ async function carregarIdeias() {
       <div style="white-space:pre-wrap;margin:6px 0">${esc(i.texto)}</div>
       <div class="meta" role="progressbar" aria-valuenow="${i.apoios}" aria-valuemax="${i.meta}"><i style="width:${Math.min(100, pct(i.apoios, i.meta))}%"></i></div>
       <small class="suave">${i.apoios} de ${i.meta} apoios${i.situacao === 'aberta' ? ' · até ' + data(i.prazo) : ''}</small>
-      ${i.situacao === 'aberta' ? `<button class="botao pq" style="margin-left:8px" onclick="apoiarIdeia('${i.id}', this)">👍 Apoiar</button>` : ''}
+      ${i.situacao === 'aberta' ? `<button class="botao pq" style="margin-left:8px" ${on('click', function (ev, el) { apoiarIdeia(`${i.id}`, el); })}>👍 Apoiar</button>` : ''}
       ${i.resposta ? `<div class="contrib"><div class="resp"><b>${esc(i.resposta.autor)}</b>: ${esc(i.resposta.texto)}</div></div>` : ''}</div>`).join('')
     : '<p class="vazio">Nenhuma ideia ainda. Seja a primeira pessoa a propor!</p>';
 }
@@ -274,6 +275,12 @@ carregarEnquetes();
 carregarIdeias();
 carregarPerguntas();
 setInterval(carregarPerguntas, 15000);
+</script>
+<script>/* ações dos botões fixos desta página (eventos.js) */
+Object.assign(window.UI, {
+  participe_1(ev, el) { ev.preventDefault(); perguntar(el); },
+  participe_2(ev, el) { ev.preventDefault(); proporIdeia(el); },
+});
 </script>
 </body>
 </html>

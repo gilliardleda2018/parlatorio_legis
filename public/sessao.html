@@ -17,6 +17,7 @@
   .capitulos .t { font-variant-numeric: tabular-nums; color: var(--suave); min-width: 64px }
   @media (max-width: 860px) { .grade-video { grid-template-columns: 1fr } }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 <nav class="nav"><div class="menu">
@@ -63,7 +64,7 @@ async function carregar() {
       <div class="player" id="player">${yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt}" allow="encrypted-media; picture-in-picture" allowfullscreen title="Vídeo da sessão"></iframe>`
         : `<video controls preload="metadata" src="${esc(urlSegura(v.url))}"></video>`}</div>
       <section class="cartao neutro capitulos"><h2>Índice do vídeo</h2>
-        ${D.capitulos.length ? D.capitulos.map(c => `<button onclick="irPara(${Number(c.tempo) || 0})"><span class="t">${tempo(c.tempo)}</span><span>${esc(c.rotulo)}</span></button>`).join('') : '<p class="vazio">Sem marcações.</p>'}
+        ${D.capitulos.length ? D.capitulos.map(c => `<button ${on('click', function (ev, el) { irPara((Number(c.tempo) || 0)); })}><span class="t">${tempo(c.tempo)}</span><span>${esc(c.rotulo)}</span></button>`).join('') : '<p class="vazio">Sem marcações.</p>'}
       </section></div>` : ''}
     <section class="cartao neutro" style="margin-top:16px"><h2>Pauta e votações</h2>
       ${D.pauta.length ? '<table class="tab">' + D.pauta.map(m => {
