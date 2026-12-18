@@ -2,6 +2,8 @@
 
 Software livre para conduzir sessões de casas legislativas: tempo de fala, inscrições, apartes, presença, quórum, pauta e votação, ao vivo em todas as telas da rede. Visual no padrão Aggilli, com cor, tema e brasão configuráveis por casa.
 
+Licença: **GNU AGPL-3.0** ([LICENSE](LICENSE)). Qualquer um pode usar, estudar, modificar e redistribuir; quem oferecer uma versão modificada pela rede (por exemplo, como serviço para outras Câmaras) precisa disponibilizar o código-fonte dessa versão aos usuários. O rodapé das páginas públicas traz o link do código-fonte.
+
 ## Telas
 
 | Endereço | Para quem | O que faz |
@@ -12,7 +14,7 @@ Software livre para conduzir sessões de casas legislativas: tempo de fala, insc
 
 ## Rodar
 
-Só precisa de Python 3.10 ou mais novo, sem dependências:
+Só precisa de Python 3.11 ou mais novo, sem dependências:
 
 ```bash
 PIN_PRESIDENTE=1234 python3 server/servidor.py
@@ -34,7 +36,7 @@ Variáveis de ambiente:
 - `TLS_CERT` e `TLS_KEY`: certificado próprio (por exemplo, de um domínio) no lugar do local
 - `TLS_NOMES`: nomes ou IPs extras para o certificado local, separados por vírgula
 - `TZ`: fuso das atas (o Docker já usa `America/Sao_Paulo`)
-- `PIN_PRESIDENTE`: PIN inicial do painel do presidente. Sem ele, o servidor sorteia um PIN de 6 dígitos na primeira partida e o mostra no log (`PIN inicial do presidente: …`) até a primeira troca
+- `PIN_PRESIDENTE`: PIN do painel do presidente até ele definir um PIN pessoal. Se for forte (6 dígitos ou mais, sem sequência nem repetição, como o sorteado pelos instaladores), pode seguir valendo sem troca; se for curto ou óbvio (ex.: `1234`), a troca é obrigatória no primeiro acesso. Sem ele, o servidor sorteia um PIN de 6 dígitos na primeira partida, mostra no log (`PIN inicial do presidente: …`) e obriga a troca. Depois que a Presidência troca o PIN pelo painel, vale o do banco e o `PIN_PRESIDENTE` deixa de funcionar
 - `TRANSCRICAO`: `auto` (padrão), `local`, `api`, `comando` ou `0` — veja **Transcrição dos discursos**
 - `HOST`: endereço onde o servidor escuta (padrão `0.0.0.0`; use `127.0.0.1` atrás de um proxy)
 - `PROXY_CONFIAVEL=1`: atrás de proxy (Caddy, nginx, Tailscale Funnel), usa o IP real do visitante no bloqueio por tentativas; `PROXY_IPS` diz de onde o proxy conecta: IPs ou faixas (padrão `127.0.0.1,::1`; em Docker, a rede do contêiner, ex. `172.26.0.0/16`)
@@ -43,7 +45,7 @@ Variáveis de ambiente:
 - `MAX_CONEXOES`: conexões simultâneas aceitas (padrão 800); `TEMPO_LIMITE_CONEXAO`: segundos até uma conexão parada cair (padrão 60)
 - `RADIO_MAX_GB`: espaço máximo da programação da rádio (padrão 20)
 
-Cada parlamentar começa com um **PIN inicial aleatório e próprio** (6 dígitos), que o presidente vê em **Plenário → PINs iniciais** e entrega a cada um. Ninguém consegue entrar na conta de um colega com um PIN conhecido de todos. O painel começa com o `PIN_PRESIDENTE` (ou o sorteado, mostrado no log). No primeiro acesso o sistema **obriga a troca** por um PIN pessoal, e o inicial some da lista. Bancos antigos em que vereadores ainda usavam `0000` recebem PINs iniciais novos na primeira partida desta versão. Com `TROCA_PIN=0` (testes), todos continuam com `0000`.
+Cada parlamentar começa com um **PIN inicial aleatório e próprio** (6 dígitos), que o presidente vê em **Plenário → PINs iniciais** e entrega a cada um. Ninguém consegue entrar na conta de um colega com um PIN conhecido de todos. O parlamentar é **obrigado a trocar** o PIN inicial no primeiro acesso, e o inicial some da lista. O painel começa com o `PIN_PRESIDENTE` (ou o sorteado, mostrado no log): o sorteado e qualquer PIN curto ou óbvio obrigam a troca; um `PIN_PRESIDENTE` forte pode seguir valendo, mas o recomendado é trocá-lo pelo botão **PIN** no primeiro acesso, porque ele fica guardado no arquivo de ambiente do servidor. Bancos antigos em que vereadores ainda usavam `0000` recebem PINs iniciais novos na primeira partida desta versão. Com `TROCA_PIN=0` (testes), todos continuam com `0000`.
 
 ## Segurança de acesso
 
@@ -61,8 +63,9 @@ Cada parlamentar começa com um **PIN inicial aleatório e próprio** (6 dígito
 
 Com `CONTROLE_ECOSSISTEMA_CHAVE` (chave pública do ecossistema Aggilli), o Controle passa a listar, cadastrar,
 bloquear/liberar, dar PIN novo e excluir os acessos desta Câmara (Presidência e parlamentares) e a suspender a Câmara
-por inadimplência, pelas rotas assinadas `/v1/ecossistema/...`. Suspensa, ninguém entra e as sessões abertas param, com
-o aviso "Acesso suspenso por pendência financeira; fale com a Aggilli."; nada é apagado e reativar devolve tudo. Sem a
+por inadimplência, pelas rotas assinadas `/v1/ecossistema/...`. Suspensa, ninguém mais entra, com o aviso
+"Acesso suspenso por pendência financeira; fale com a Aggilli."; se o plenário estiver em sessão, quem já está dentro
+continua até a sessão ser encerrada (nunca para no meio de um debate ou votação). Nada é apagado e reativar devolve tudo. Sem a
 variável, as rotas respondem 404. Detalhes, URL de cada Câmara e `LEGIS_ECOSSISTEMA_ID`: [docs/ECOSSISTEMA-USUARIOS.md](docs/ECOSSISTEMA-USUARIOS.md).
 
 ## Backup

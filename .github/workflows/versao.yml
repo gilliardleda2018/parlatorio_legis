@@ -2,7 +2,7 @@ name: Versão
 
 # A cada atualização do código na main: testes, versão nova publicada (pacote geral) e os pacotes das
 # Câmaras regenerados: as de cidades/<nome>/camara.json e as releases camara-*. Câmaras congeladas
-# ("congelada": true, ex.: Tuntum) não são mexidas. Mudanças só de documentação não geram versão; para pular uma
+# ("congelada": true no camara.json) não são mexidas. Mudanças só de documentação não geram versão; para pular uma
 # versão, ponha [sem versão] na mensagem do commit.
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # 1) cidades do repositório (cidades/<nome>/camara.json): criar uma pasta já publica a Câmara.
-          #    Congeladas (ex.: Tuntum) ficam de fora: só se atualizam de propósito, com --forcar.
+          #    Congeladas ("congelada": true) ficam de fora: só se atualizam de propósito, com --forcar.
           FEITAS=" "
           for M in cidades/*/camara.json; do
             SLUG=$(basename "$(dirname "$M")")

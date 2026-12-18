@@ -47,7 +47,7 @@ mkdir -p "$R/opt/legis/packaging" && cp packaging/modelo.py "$R/opt/legis/packag
 mkdir -p "$R/opt/legis/deploy" && cp -r deploy/tailscale deploy/radio deploy/jitsi "$R/opt/legis/deploy/"
 find "$R/opt/legis" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
 cp deploy/deb/README.md "$R/usr/share/doc/legis/README.md"
-printf 'LEGIS — Sistema de Gestão Parlamentar\nCopyright Aggilli Intelligence.\nCódigo-fonte: https://github.com/gilliardleda2018/parlatorio_legis\n' > "$R/usr/share/doc/legis/copyright"
+{ printf 'LEGIS — Sistema de Gestão Parlamentar\nCopyright (C) Aggilli Intelligence.\nLicença: GNU Affero General Public License, versão 3 (AGPL-3.0-only).\nCódigo-fonte: https://github.com/gilliardleda2018/parlatorio_legis\n\n'; cat LICENSE; } > "$R/usr/share/doc/legis/copyright"
 
 find "$R/usr" -type d -exec chmod 0755 {} + ; find "$R/usr" -type f -exec chmod 0644 {} +
 chmod 0755 "$R/DEBIAN/config" "$R/DEBIAN/postinst" "$R/DEBIAN/prerm" "$R/DEBIAN/postrm" "$R/usr/sbin/legis" "$R/usr/bin/legis-configurar"
