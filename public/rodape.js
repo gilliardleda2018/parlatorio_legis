@@ -66,7 +66,7 @@ const Rodape = (() => {
         <div class="col"><div class="marca-r"><img src="${logoCasa}" alt="Brasão">${esc(casa?.nome || 'Câmara Municipal')}</div>${contatos(c)}</div>
         <div class="col dir"><a class="marca-r" href="${esc(urlSegura(a.site) || 'https://www.aggillintelligence.com.br')}" target="_blank" rel="noopener noreferrer" style="color:var(--texto)">
           <span><small>Desenvolvido por</small>Aggilli Intelligence</span><img src="/marca/logo.svg" alt="Aggilli Intelligence"></a>${contatos(a)}</div>
-      </div><div class="fim"><span class="selo-legis" style="width:120px;margin-bottom:6px"><img class="legis-auto" src="/marca/legis-claro.webp" alt="LEGIS — Sistema de Gestão Parlamentar"></span><br>LEGIS · Sistema de Gestão Parlamentar</div>`;
+      </div><div class="fim"><span class="selo-legis" style="width:120px;margin-bottom:6px"><img class="legis-auto" src="/marca/legis-claro.webp" alt="LEGIS — Sistema de Gestão Parlamentar"></span><br>LEGIS · Sistema de Gestão Parlamentar · <a href="https://github.com/gilliardleda2018/parlatorio_legis" target="_blank" rel="noopener noreferrer">Código-fonte</a> (licença AGPL-3.0)</div>`;
     document.body.append(f);
     if (r.vlibras !== false && !document.querySelector('[vw]')) {  // tradutor de Libras do gov.br (pode ser desligado no rodapé)
       const w = document.createElement('div');

@@ -3623,7 +3623,7 @@ class Manipulador(BaseHTTPRequestHandler):
         token = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
         ct = chave_token(token) if token else None
         a = S["_tokens"].get(ct) if ct else None
-        if not a or eco.suspensa():  # Câmara suspensa pelo Controle: nenhum acesso vale (os tokens ficam guardados)
+        if not a or eco.acesso_suspenso():  # suspensa pelo Controle: acessos param (salvo até o fim da sessão em curso)
             return None
         ocioso = OCIOSO_PRESIDENTE if a["papel"] == "presidente" else OCIOSO_PARLAMENTAR
         if agora() - a.get("uso", 0) > ocioso or agora() - a.get("criado", 0) > VALIDADE_MAXIMA:
@@ -3798,9 +3798,12 @@ class Manipulador(BaseHTTPRequestHandler):
         if caminho == "/api/eu":
             with trava:
                 a = self._ator(troca_ok=True)
-            if eco.suspensa() and self.headers.get("Authorization"):   # quem estava dentro vê o motivo
+            if eco.acesso_suspenso() and self.headers.get("Authorization"):   # quem estava dentro vê o motivo
                 return self._json(200, {"ator": None, "codigo": "suspensa", "erro": ecossistema.AVISO_SUSPENSA})
-            return self._json(200, {"ator": {k: a.get(k) for k in ("papel", "pid", "deveTrocar")} if a else None})
+            resp = {"ator": {k: a.get(k) for k in ("papel", "pid", "deveTrocar")} if a else None}
+            if a and eco.em_graca():  # suspensa com sessão em curso: segue até encerrar, com aviso
+                resp.update(codigo="suspensaAoEncerrar", erro=ecossistema.AVISO_GRACA)
+            return self._json(200, resp)
         return self._estatico(caminho)
 
     def _estatico(self, caminho):
@@ -4796,7 +4799,7 @@ class Manipulador(BaseHTTPRequestHandler):
         return self._json(200, {"token": token, "ator": {k: ator[k] for k in ("papel", "pid", "deveTrocar")}})
 
     def _trocar_pin(self, corpo):
-        if eco.suspensa():
+        if eco.acesso_suspenso():
             return self._json(403, {"erro": ecossistema.AVISO_SUSPENSA, "codigo": "suspensa"})
         with trava:
             token = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
@@ -4853,7 +4856,7 @@ class Manipulador(BaseHTTPRequestHandler):
         return self._json(*r) if r else None
 
     def _acao(self, corpo):
-        if eco.suspensa():
+        if eco.acesso_suspenso():
             return self._json(403, {"erro": ecossistema.AVISO_SUSPENSA, "codigo": "suspensa"})
         nome, args = corpo.get("nome"), dict(corpo.get("args") or {})
         with trava:

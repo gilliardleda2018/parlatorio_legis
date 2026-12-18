@@ -65,8 +65,12 @@ Enquanto a Câmara estiver suspensa:
 - ninguém entra: nem a Presidência, nem os parlamentares. Com o PIN **certo**, a tela de login mostra
   **"Acesso suspenso por pendência financeira; fale com a Aggilli."** (PIN errado continua "PIN incorreto", para não
   anunciar a situação a quem não tem acesso);
-- as sessões abertas param: o painel e o celular dos parlamentares recebem o mesmo aviso em qualquer ação (votar,
-  inscrever-se, presença, troca de PIN) e ao recarregar;
+- **sessão do plenário em curso não é interrompida**: se, na hora da suspensão, há alguém presente, votação aberta,
+  orador na tribuna ou sessão remota ligada, quem já está logado continua até a Presidência encerrar a sessão (no
+  máximo 12 h), com o aviso de que depois ninguém entra. Nenhum login novo entra nesse meio-tempo. A resposta da
+  organização traz `aguarda_fim_da_sessao: true` enquanto isso;
+- sem sessão em curso (ou depois que ela é encerrada), os acessos abertos param: o painel e o celular dos
+  parlamentares recebem o mesmo aviso em qualquer ação (votar, inscrever-se, presença, troca de PIN) e ao recarregar;
 - **nada é apagado**: parlamentares, PINs, pauta, votações, atas, gravações e a sessão em andamento ficam como estão.
   As telas públicas (telão, portal, transparência, rádio) continuam no ar, mostrando o último estado;
 - ao **reativar**, tudo volta exatamente como antes, inclusive os logins que estavam abertos (se não expiraram).

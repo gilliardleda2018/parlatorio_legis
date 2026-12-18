@@ -138,11 +138,28 @@ class Tarefas:
 TAREFAS = Tarefas()
 
 
+def _interfaces() -> list[str]:
+    """Linhas no formato do `ip -4 -o addr show` ("2: eth0    inet 192.168.0.10/24 ..."). Sem o comando `ip`
+    (macOS, contêiner mínimo) cai para os IPs que o sistema informa, em vez de derrubar o painel."""
+    try:
+        r = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
+    try:
+        from tls import ips_locais
+        ips = ips_locais()
+    except Exception:
+        ips = []
+    return [f"0: rede inet {ip}/32" for ip in ips if not ip.startswith("127.")]
+
+
 def enderecos() -> list[dict]:
     """Endereços de onde outro servidor baixa: internet (painel publicado), rede local e Tailscale."""
-    r = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True)
     saida = [{"url": f"https://{PUBLICO}", "rede": "internet (de qualquer lugar)"}] if PUBLICO else []
-    for linha in r.stdout.splitlines():
+    for linha in _interfaces():
         partes = linha.split()
         if len(partes) < 4:
             continue

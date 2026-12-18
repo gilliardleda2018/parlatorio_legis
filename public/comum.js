@@ -50,7 +50,7 @@ const PL = (() => {
     if (!t) return null;
     const r = await fetch('/api/eu', { headers: { Authorization: 'Bearer ' + t } });
     const j = await r.json();
-    if (j.codigo === 'suspensa') avisar(j.erro, true);   /* Câmara suspensa pelo Controle Aggilli: diz o motivo */
+    if (j.codigo === 'suspensa' || j.codigo === 'suspensaAoEncerrar') avisar(j.erro, true);   /* suspensa pelo Controle Aggilli: diz o motivo (e, com sessão em curso, que ela segue até encerrar) */
     return j.ator && j.ator.papel === papel ? j.ator : null;
   }
   async function sair(papel) {

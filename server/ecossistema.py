@@ -13,7 +13,8 @@ pedido assinado para uma Câmara não vale em outra). Vale por 2 minutos e cada 
 No LEGIS não há senha nem e-mail: cada um entra com um PIN. Há uma organização só (id 1, a Câmara desta instalação) e
 dois tipos de acesso: o painel da Presidência (conta única, `presidente`, perfil `admin`) e cada parlamentar (id do
 LEGIS, perfil `parlamentar` ou `lider`). A "senha temporária" é um PIN novo de 8 dígitos, devolvido uma vez e trocado
-no primeiro acesso. A suspensão impede o login e o uso das sessões abertas; nada é apagado.
+no primeiro acesso. A suspensão impede novos logins na hora; se houver sessão do plenário em curso, quem já está
+dentro continua até a sessão ser encerrada (nunca no meio de uma votação). Nada é apagado.
 """
 import base64
 import hashlib
@@ -31,9 +32,12 @@ VERSAO = "aggilli-ecossistema-v1"
 JANELA = 120
 MAX_CORPO = 16 * 1024
 NONCE_VALIDADE = 600
+GRACA_MAX = 12 * 3600  # suspensão com sessão em curso: no máximo 12 h até valer para todos
 ORG = "1"
 PRESIDENTE = "presidente"
 AVISO_SUSPENSA = "Acesso suspenso por pendência financeira; fale com a Aggilli."
+AVISO_GRACA = ("Acesso suspenso por pendência financeira. A sessão em andamento segue até ser encerrada; "
+               "depois disso ninguém entra até a regularização. Fale com a Aggilli.")
 AVISO_BLOQUEADO = "Seu acesso ao LEGIS está bloqueado. Fale com a Presidência da Câmara."
 PERFIS = {"admin": "Presidência (painel do plenário)", "lider": "Parlamentar — líder de bancada", "parlamentar": "Parlamentar"}
 _NONCE = re.compile(r"[A-Za-z0-9_-]{16,64}")
@@ -117,7 +121,32 @@ class Ecossistema:
         return self.S.setdefault("_ecossistema", estado_padrao())
 
     def suspensa(self) -> bool:
+        """A Câmara está suspensa: nenhum login novo entra."""
         return bool(self.e.get("suspensao"))
+
+    def _sessao_em_curso(self) -> bool:
+        """Plenário em atividade: alguém presente, votação aberta, orador na tribuna ou sessão remota ligada."""
+        S = self.S
+        return bool(S.get("presenca")) or bool((S.get("votacao") or {}).get("aberta")) or bool(S.get("orador")) \
+            or bool((S.get("remoto") or {}).get("ativo"))
+
+    def em_graca(self) -> bool:
+        """Suspensa, mas a sessão que estava em curso na hora da suspensão ainda não acabou: quem já estava dentro segue.
+
+        A tolerância só vale uma vez: acabou a sessão (encerrada, outra aberta, plenário vazio) ou passaram 12 h,
+        e ela não volta mais."""
+        x = self.e.get("suspensao")
+        if not x or not x.get("aguardaSessao"):
+            return False
+        if x["aguardaSessao"] == (self.S.get("sessao") or {}).get("id") and self._sessao_em_curso() \
+                and time.time() - x.get("ts", 0) < GRACA_MAX:
+            return True
+        x["aguardaSessao"] = None
+        return False
+
+    def acesso_suspenso(self) -> bool:
+        """Quem já está logado perde o acesso? Sim, salvo durante a sessão que estava em curso na suspensão."""
+        return self.suspensa() and not self.em_graca()
 
     def bloqueado(self, pid) -> bool:
         return bool(pid) and pid in self.e["bloqueados"]
@@ -215,8 +244,9 @@ class Ecossistema:
     def _suspensao(self) -> dict:
         x = self.e.get("suspensao")
         if not x:
-            return {"suspensa": False, "suspensa_motivo": None, "suspensa_em": None}
-        return {"suspensa": True, "suspensa_motivo": x["motivo"], "suspensa_em": x["em"]}
+            return {"suspensa": False, "suspensa_motivo": None, "suspensa_em": None, "aguarda_fim_da_sessao": False}
+        return {"suspensa": True, "suspensa_motivo": x["motivo"], "suspensa_em": x["em"],
+                "aguarda_fim_da_sessao": self.em_graca()}
 
     @staticmethod
     def _so_admin(acao: str):
@@ -233,14 +263,18 @@ class Ecossistema:
                            **self._suspensao()}]}
 
     def _suspender(self, ator, uid, corpo):
-        """Por inadimplência: nenhum login entra (Presidência inclusive) e as sessões abertas param de valer. Nada
-        é apagado; os acessos (tokens) ficam guardados e voltam a valer ao reativar, se não tiverem expirado."""
+        """Por inadimplência: nenhum login novo entra (Presidência inclusive). Se o plenário está em sessão, quem já
+        está dentro continua até a sessão ser encerrada (no máximo 12 h), para não interromper debate nem votação;
+        sem sessão em curso, os acessos param na hora. Nada é apagado; os acessos (tokens) ficam guardados e voltam a
+        valer ao reativar, se não tiverem expirado."""
         motivo = str(corpo.get("motivo") or "").strip()
         if not 5 <= len(motivo) <= 300:
             raise Recusa(422, "Informe o motivo da suspensão (5 a 300 caracteres)")
         if self.suspensa():
             raise Recusa(409, "A Câmara já está suspensa")
-        self.e["suspensao"] = {"motivo": motivo, "em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ator": ator[:80]}
+        self.e["suspensao"] = {"motivo": motivo, "em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ator": ator[:80],
+                               "ts": time.time(),
+                               "aguardaSessao": self.S["sessao"]["id"] if self._sessao_em_curso() else None}
         self._auditar(ator, "suspender", motivo=motivo)
         self.confirmar()
         return {"id": int(ORG), **self._suspensao()}

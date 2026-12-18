@@ -296,6 +296,42 @@ class ApiDoEcossistema(unittest.TestCase):
         self.assertIn("ecossistema.suspender", acoes)
         self.assertIn("ecossistema.reativar", acoes)
 
+    def test_suspensao_espera_a_sessao_em_curso_acabar(self):
+        """Com o plenário em sessão, a suspensão não derruba ninguém no meio do debate ou da votação."""
+        pid, outro = self.ids[4], self.ids[5]
+        tok_parl = self.s.entrar("parlamentar", pid)
+        pin_outro = self.s.pins.get(("parlamentar", outro)) or self.s.pin_inicial(outro)
+        tok_pres = self.s.entrar("presidente")
+        self.assertTrue(self.s.acao(tok_parl, "presenca").get("ok"))          # sessão em curso
+        pauta = self.s.estado()["pauta"]
+        self.assertTrue(self.s.acao(tok_pres, "votacaoAbrir", materia_id=pauta[0]["id"], tipo="nominal", quorum="simples").get("ok"))
+        st, r = self.c("POST", "/organizacoes/1/suspender", {"motivo": "Fatura de dezembro em aberto"})
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["suspensa"])
+        self.assertTrue(r["aguarda_fim_da_sessao"])
+        try:
+            # login novo não entra, nem durante a sessão
+            r = self.s.req("/api/entrar", {"papel": "parlamentar", "pid": outro, "pin": pin_outro})
+            self.assertEqual((r["HTTP"], r["codigo"]), (403, "suspensa"))
+            # quem já estava dentro termina a votação e a sessão, com aviso
+            eu = self.s.req("/api/eu", token=tok_parl)
+            self.assertEqual((eu["ator"]["pid"], eu["codigo"]), (pid, "suspensaAoEncerrar"))
+            self.assertTrue(self.s.acao(tok_parl, "votar", valor="sim").get("ok"))
+            self.assertTrue(self.s.acao(tok_pres, "votacaoEncerrar").get("ok"))
+            self.assertTrue(self.s.acao(tok_pres, "votacaoLimpar").get("ok"))
+            self.assertTrue(self.s.acao(tok_pres, "sessaoEncerrar", proximoTitulo="Próxima sessão").get("ok"))
+            # sessão encerrada: agora a suspensão vale para todos, e não volta a tolerar
+            for tok in (tok_parl, tok_pres):
+                r = self.s.req("/api/acao", {"nome": "presenca", "args": {}}, tok)
+                self.assertEqual((r["HTTP"], r["codigo"]), (403, "suspensa"))
+                self.assertEqual(self.s.req("/api/eu", token=tok)["codigo"], "suspensa")
+            org = self.c("GET", "/organizacoes")[1]["itens"][0]
+            self.assertEqual((org["suspensa"], org["aguarda_fim_da_sessao"]), (True, False))
+        finally:
+            self.assertEqual(self.c("POST", "/organizacoes/1/reativar")[0], 200)
+        self.assertTrue(self.s.acao(tok_parl, "presenca").get("ok"))
+        self.assertTrue(self.s.acao(tok_pres, "presenca", pid=pid, presente=False).get("ok"))  # plenário vazio para os outros testes
+
     def test_excluir_quem_esta_com_a_palavra(self):
         pid = self.ids[7]
         self.s.req("/api/acao", {"nome": "chamar", "args": {"pid": pid}}, type(self).P)
