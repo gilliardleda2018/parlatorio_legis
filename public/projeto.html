@@ -29,7 +29,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const urlSegura = u => { const t = String(u ?? '').trim(); return /^(https?:\/\/|\/(?![\/\\]))/i.test(t) ? t : ''; };
 const data = ms => new Date(ms).toLocaleDateString('pt-BR');
 const SIT = { em_tramitacao: 'Em tramitação', em_pauta: 'Em pauta', aprovada: 'Aprovado', rejeitada: 'Rejeitado', retirada: 'Retirado',
-  adiada: 'Adiado', sem_quorum: 'Sem quórum', pendente: 'Pendente', em_discussao: 'Em discussão', em_votacao: 'Em votação', proposta: 'Proposta' };
+  adiada: 'Adiado', sem_quorum: 'Sem quórum', empate: 'Empate', pendente: 'Pendente', em_discussao: 'Em discussão', em_votacao: 'Em votação', proposta: 'Proposta' };
 const EV = { pauta: 'Pauta', votacao: 'Votação', proposta: 'Proposta registrada', destaque: 'Destaque na sessão virtual' };
 
 async function carregar() {

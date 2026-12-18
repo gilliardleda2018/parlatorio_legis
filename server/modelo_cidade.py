@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Modelo de cidade: um arquivo camara.json descreve tudo o que muda de uma Câmara para outra.
 
 O mesmo LEGIS serve qualquer município do Brasil. O que é de cada Câmara fica num arquivo só
@@ -46,6 +47,7 @@ PADRAO = {
     "regimento": {
         "tempos": {"alerta": 60, "aparte": 60, "ordem": 180},       # segundos
         "fases": {},                                                # id da fase -> {"min": …, "totalMin": …}
+        "apuracao": {"quorumSimples": "votos", "empate": "rejeita"},  # votos | presenca; rejeita | presidente
     },
 }
 
@@ -174,6 +176,11 @@ def validar(dado: dict) -> dict:
         for k, valor in f.items():
             if not isinstance(valor, int) or not 0 <= valor <= 600:
                 raise ModeloInvalido(f"regimento.fases.{fid}.{k}: minutos entre 0 e 600.")
+    a = m["regimento"]["apuracao"]
+    if a["quorumSimples"] not in ("votos", "presenca"):
+        raise ModeloInvalido("regimento.apuracao.quorumSimples: votos ou presenca.")
+    if a["empate"] not in ("rejeita", "presidente"):
+        raise ModeloInvalido("regimento.apuracao.empate: rejeita ou presidente.")
     return m
 
 
@@ -227,6 +234,7 @@ def aplicar(S: dict, m: dict, agora_ms: int) -> list[str]:
             S["rodape"]["camara"]["site"] = m["portal"]["url"]
         feito.append("portal legislativo")
     S["cfg"].update(m["regimento"]["tempos"])
+    S["cfg"].update(m["regimento"]["apuracao"])
     for f in S["fases"]:
         f.update(m["regimento"]["fases"].get(f["id"], {}))
     S["_modelo"] = {"nome": m["nome"], "impressao": impressao(m), "aplicado": agora_ms}

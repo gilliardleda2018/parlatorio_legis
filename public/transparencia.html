@@ -170,7 +170,7 @@ const urlSegura = u => { const t = String(u ?? '').trim(); return /^(https?:\/\/
 const num = n => (n ?? 0).toLocaleString('pt-BR');
 const data = ms => new Date(ms).toLocaleDateString('pt-BR');
 function dur(seg) { seg = Math.round(seg); const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60); return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`; }
-const SIT = { em_tramitacao: 'Em tramitação', em_pauta: 'Em pauta', aprovada: 'Aprovado', rejeitada: 'Rejeitado', retirada: 'Retirado', arquivado: 'Arquivado', proposta: 'Proposta', sem_quorum: 'Sem quórum', adiada: 'Adiada' };
+const SIT = { em_tramitacao: 'Em tramitação', em_pauta: 'Em pauta', aprovada: 'Aprovado', rejeitada: 'Rejeitado', retirada: 'Retirado', arquivado: 'Arquivado', proposta: 'Proposta', sem_quorum: 'Sem quórum', empate: 'Empate', adiada: 'Adiada' };
 const PARTES = ['beneficiados', 'abrangencia', 'vulneraveis', 'urgencia'];
 const NOMES_PARTES = { beneficiados: 'Pessoas beneficiadas', abrangencia: 'Abrangência', vulneraveis: 'Grupos vulneráveis', urgencia: 'Urgência' };
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

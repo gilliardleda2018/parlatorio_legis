@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Ata da sessão em PDF, sem dependências externas.
 
 Um gerador de PDF mínimo (A4, Helvetica, tabelas, imagem JPEG) e a montagem
@@ -229,7 +230,7 @@ def _dim_jpeg(d: bytes) -> tuple[int, int, int]:
 # ------------------------------------------------------------------ ata
 TIPOS = {"aparte": "Aparte", "ordem": "Questão de ordem", "pelaordem": "Pela ordem"}
 SITUACOES = {"pendente": "Pendente", "em_discussao": "Em discussão", "em_votacao": "Em votação", "aprovada": "Aprovada",
-             "rejeitada": "Rejeitada", "adiada": "Adiada", "retirada": "Retirada", "sem_quorum": "Sem quórum"}
+             "rejeitada": "Rejeitada", "adiada": "Adiada", "retirada": "Retirada", "sem_quorum": "Sem quórum", "empate": "Empate"}
 QUORUNS = {"simples": "maioria simples", "absoluta": "maioria absoluta", "dois_tercos": "dois terços"}
 PROCESSOS = {"nominal": "nominal", "simbolica": "simbólica", "secreta": "secreta"}
 VOTOS = {"sim": "Sim", "nao": "Não", "abst": "Abstenção"}

@@ -423,7 +423,7 @@ if (localStorage.getItem('parlatorio.acessivel')) document.documentElement.class
 
 /* ---------------- pauta da sessão no celular ---------------- */
 const SIT_PAUTA = { pendente: ['', 'Aguardando'], em_discussao: ['ambar', 'Em discussão'], em_votacao: ['ambar', 'Em votação'],
-  aprovada: ['sim', 'Aprovada'], rejeitada: ['nao', 'Rejeitada'], adiada: ['', 'Adiada'], retirada: ['', 'Retirada'], sem_quorum: ['nao', 'Sem quórum'] };
+  aprovada: ['sim', 'Aprovada'], rejeitada: ['nao', 'Rejeitada'], adiada: ['', 'Adiada'], retirada: ['', 'Retirada'], sem_quorum: ['nao', 'Sem quórum'], empate: ['', 'Empate'] };
 function desenharPauta() {
   const S = PL.estado;
   if (aba !== 'pauta') return;

@@ -1,5 +1,15 @@
 /* Painel do Presidente */
 const A = (nome, args) => PL.acao('presidente', nome, args).catch(() => {});
+/* encerra e apura; em empate com desempate do Presidente (Regimento), pede o voto dele e reenvia */
+async function encerrarVotacao() {
+  if (!confirm('Encerrar a votação e apurar o resultado?')) return;
+  try { await PL.acao('presidente', 'votacaoEncerrar', {}); } catch (e) {
+    if (e.codigo !== 'empate') return;
+    const d = prompt('Empate. Voto de desempate do Presidente: digite SIM ou NÃO.') || '';
+    const v = d.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (v === 'sim' || v === 'nao') A('votacaoEncerrar', { desempate: v });
+  }
+}
 const $ = id => document.getElementById(id);
 const { esc, avatar, sigla, parl, fase, tempo, hora } = PL;
 let abaAtual = 'sessao';
@@ -297,7 +307,7 @@ function desenharPauta() {
           ? `<span class="detalhe" style="margin-right:auto">“Os que aprovam permaneçam como se encontram.”</span>
              <button class="botao ok" onclick="A('votacaoEncerrar',{resultado:'aprovada'})">Declarar aprovada</button>
              <button class="botao perigo" onclick="A('votacaoEncerrar',{resultado:'rejeitada'})">Declarar rejeitada</button>`
-          : `<button class="botao principal" onclick="if(confirm('Encerrar a votação e apurar o resultado?'))A('votacaoEncerrar')">Encerrar e apurar</button>`)
+          : `<button class="botao principal" onclick="encerrarVotacao()">Encerrar e apurar</button>`)
           + `<button class="botao fantasma" onclick="if(confirm('Cancelar esta votação? Os votos serão descartados.'))A('votacaoCancelar')">Cancelar</button>`
         : `<button class="botao" onclick="A('votacaoLimpar')">Tirar resultado do telão</button>`}
       </div>`;
@@ -462,6 +472,7 @@ function carregarConfig() {
   $('cDesconta').checked = c.desconta; $('cCorte').checked = c.corte; $('cSom').checked = c.som;
   $('cAuto').checked = c.autoInscricao; $('cExige').checked = c.exigePresenca; $('cPresCel').checked = c.presencaCelular;
   $('cTranscPub').checked = !!c.transcricaoAutoPublicar;
+  $('cQuorumSimples').value = c.quorumSimples || 'votos'; $('cEmpate').value = c.empate || 'rejeita';
   cfgFases = S.fases.map(f => ({ ...f })); desenharFases();
   cfgPartidos = Object.entries(S.partidos); desenharPartidos();
   $('sUrl').value = S.sapl.url || ''; $('sAnos').value = new Date().getFullYear();
@@ -844,7 +855,8 @@ async function salvarConfig() {
   await A('configSalvar', {
     casa: { nome: $('cNome').value, titulo: $('cTitulo').value, destaque: $('cDestaque').value, tema: $('cTema').value },
     cfg: { alerta: +$('cAlerta').value, aparte: +$('cAparte').value, ordem: +$('cOrdem').value, desconta: $('cDesconta').checked, corte: $('cCorte').checked,
-      som: $('cSom').checked, autoInscricao: $('cAuto').checked, exigePresenca: $('cExige').checked, presencaCelular: $('cPresCel').checked, transcricaoAutoPublicar: $('cTranscPub').checked },
+      som: $('cSom').checked, autoInscricao: $('cAuto').checked, exigePresenca: $('cExige').checked, presencaCelular: $('cPresCel').checked, transcricaoAutoPublicar: $('cTranscPub').checked,
+      quorumSimples: $('cQuorumSimples').value, empate: $('cEmpate').value },
     fases: cfgFases, partidos: Object.fromEntries(cfgPartidos)
   });
   PL.avisar('Configurações salvas.');
@@ -865,7 +877,7 @@ function zerar() {
 /* ---------------- plenário virtual ---------------- */
 let projetosParaVirtual = null;
 const SIT_V = { agendada: ['Agendada', ''], aberta: ['Votação aberta', 'sim'], apurando: ['Apurando…', 'ambar'], encerrada: ['Encerrada', ''], cancelada: ['Cancelada', 'nao'] };
-const RES_V = { aprovada: 'sim', rejeitada: 'nao', sem_quorum: 'ambar', destacado: 'interr' };
+const RES_V = { aprovada: 'sim', rejeitada: 'nao', sem_quorum: 'ambar', empate: 'ambar', destacado: 'interr' };
 const dt = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const valorLocal = ms => { const d = new Date(ms - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 async function alternarRemoto() {

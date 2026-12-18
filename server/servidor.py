@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Parlatório Legis — servidor do plenário.
 
 Só usa a biblioteca padrão do Python (3.10+):
@@ -162,15 +163,20 @@ class TrocaPin(Exception):
     """Login com PIN inicial ou fraco: antes de qualquer outra coisa, é preciso trocar o PIN."""
 
 
+HOST_VALIDO = re.compile(r"[A-Za-z0-9.-]{1,253}|[0-9A-Fa-f:.]{2,45}")  # nome, IPv4 ou IPv6 (sem a porta)
+
+# PIN que o parlamentar escolhe: 6 dígitos por padrão, como a Presidência (PINs antigos de 4 seguem valendo)
+PIN_MINIMO_PARLAMENTAR = max(4, min(8, int(os.environ.get("PIN_MINIMO_PARLAMENTAR", 6))))
+
+
 def pin_exige_troca(papel: str, pin: str, pid) -> bool:
     if seguranca.pin_fraco(pin):
         return True
     if papel == "presidente":
-        # PIN curto (menos de 6) ou o inicial aleatório mostrado no log: troca obrigatória.
-        # Um PIN_PRESIDENTE forte do ambiente (ex.: o sorteado pelo instalador da AWS) pode seguir valendo.
-        # PIN dado pelo Controle Aggilli (server/ecossistema.py) também é temporário
-        return len(str(pin)) < 6 or (not S.get("_pinPresidente") and pin == S.get("_pinInicialPresidente")) \
-            or bool(S["_ecossistema"].get("presidenteTemporario"))
+        # Troca obrigatória enquanto o PIN não tiver sido escolhido pela própria Presidência no painel: o inicial
+        # mostrado no log, o PIN_PRESIDENTE do instalador (quem instala não deve conhecer o PIN do Presidente) e o
+        # temporário dado pelo Controle Aggilli (server/ecossistema.py). PIN curto (menos de 6) também.
+        return len(str(pin)) < 6 or not S.get("_pinPresidente") or bool(S["_ecossistema"].get("presidenteTemporario"))
     return pid in S["_pinsIniciais"]
 
 
@@ -280,7 +286,10 @@ def estado_inicial() -> dict:
                  "tema": "escuro", "logoV": 0},
         "cfg": {"alerta": 60, "aparte": 60, "ordem": 180, "desconta": True, "corte": True, "som": True,
                 "autoInscricao": False, "exigePresenca": True, "presencaCelular": True,
-                "transcricaoAutoPublicar": False},
+                "transcricaoAutoPublicar": False,
+                # apuração conforme o Regimento Interno: quórum da maioria simples por "votos" dados ou por
+                # "presenca" registrada; empate "rejeita" ou é decidido pelo voto de desempate do "presidente"
+                "quorumSimples": "votos", "empate": "rejeita"},
         "fases": [
             {"id": "pe", "nome": "Pequeno Expediente", "min": 5, "totalMin": 60},
             {"id": "ge", "nome": "Grande Expediente", "min": 15, "totalMin": 60},
@@ -403,6 +412,8 @@ def carregar() -> dict:
     for k, v in ecossistema.estado_padrao().items():
         estado["_ecossistema"].setdefault(k, v)
     estado["cfg"].setdefault("transcricaoAutoPublicar", False)
+    estado["cfg"].setdefault("quorumSimples", "votos")
+    estado["cfg"].setdefault("empate", "rejeita")
     if JITSI_URL and estado["remoto"].get("servidor") == "https://meet.jit.si":  # instalou o Jitsi próprio
         estado["remoto"]["servidor"] = JITSI_URL
     for p in estado["parls"]:
@@ -1243,17 +1254,32 @@ def _contar(v):
         v["contagem"] = c
 
 
-def _apurar(v) -> str:
-    n = _membros()
+class Empate(Erro):
+    """Maioria simples empatada e o Regimento dá o desempate ao Presidente: falta o voto dele."""
+
+
+def _apurar(v, desempate=None, presencial=True) -> str:
+    # membros contados na abertura da votação: incluir ou excluir alguém no meio não muda o quórum
+    n = v.get("membros") or _membros()
     c = v["contagem"]
     votantes = c["sim"] + c["nao"] + c["abst"]
     if v["quorum"] == "absoluta":
         return "aprovada" if c["sim"] >= n // 2 + 1 else "rejeitada"
     if v["quorum"] == "dois_tercos":
         return "aprovada" if c["sim"] >= math.ceil(2 * n / 3) else "rejeitada"
-    if votantes < n // 2 + 1:
+    base = len(S["presenca"]) if presencial and S["cfg"].get("quorumSimples") == "presenca" else votantes
+    if base < n // 2 + 1:
         return "sem_quorum"
-    return "aprovada" if c["sim"] > c["nao"] else "rejeitada"
+    if c["sim"] != c["nao"]:
+        return "aprovada" if c["sim"] > c["nao"] else "rejeitada"
+    if S["cfg"].get("empate") == "presidente":
+        if desempate in ("sim", "nao"):
+            v["desempate"] = desempate
+            return "aprovada" if desempate == "sim" else "rejeitada"
+        if not presencial:
+            return "empate"  # plenário virtual: sem o Presidente na hora, a matéria vai para a sessão presencial
+        raise Empate("Empate: declare o voto de desempate do Presidente.")
+    return "rejeitada"
 
 
 @acao("presidente")
@@ -1348,11 +1374,14 @@ def votar(ator, valor):
 @acao("presidente")
 def votarPor(ator, pid, valor):
     parl(pid)
+    if (S["votacao"] or {}).get("tipo") == "secreta":
+        # o painel escolheria o voto no lugar do parlamentar e a auditoria só guarda "votou": quebra o sigilo
+        raise Erro("Na votação secreta cada parlamentar vota no próprio aparelho, com o seu PIN ou passkey.")
     _votar(pid, valor)
 
 
 @acao("presidente")
-def votacaoEncerrar(ator, resultado=None):
+def votacaoEncerrar(ator, resultado=None, desempate=None):
     v = S["votacao"]
     if not v or not v["aberta"]:
         raise Erro("Não há votação aberta.")
@@ -1361,7 +1390,7 @@ def votacaoEncerrar(ator, resultado=None):
             raise Erro("Declare aprovada ou rejeitada.")
         v["resultado"] = resultado
     else:
-        v["resultado"] = _apurar(v)
+        v["resultado"] = _apurar(v, desempate)
     v["aberta"] = False
     v["fim"] = agora()
     v["divergencias"] = _divergencias(v)
@@ -1404,6 +1433,8 @@ def configSalvar(ator, casa, cfg, fases, partidos):
     for k, v in cfg.items():
         if k in S["cfg"]:
             S["cfg"][k] = type(S["cfg"][k])(v)
+    if S["cfg"]["quorumSimples"] not in ("votos", "presenca") or S["cfg"]["empate"] not in ("rejeita", "presidente"):
+        raise Erro("Regra de apuração inválida.")
     fs = [{"id": f.get("id") or uid(), "nome": str(f["nome"]).strip(), "min": float(f["min"]),
            "totalMin": float(f.get("totalMin") or 0)} for f in fases if str(f["nome"]).strip() and float(f["min"]) > 0]
     if not fs:
@@ -1848,8 +1879,9 @@ def _virtual_apurar(v: dict, antecipada: bool = False):
             contagem[voto["valor"]] += 1
             votantes[pid] = min(votantes.get(pid, voto["ts"]), voto["ts"])
         vt = {"contagem": contagem, "quorum": it["quorum"]}
-        it["resultado"] = _apurar(vt)
-        situacao = it["resultado"] if it["resultado"] != "sem_quorum" else "adiada"
+        vt["membros"] = len(membros)
+        it["resultado"] = _apurar(vt, presencial=False)
+        situacao = it["resultado"] if it["resultado"] not in ("sem_quorum", "empate") else "adiada"
         votacoes.insert(0, {"id": uid(), "materia": it["projeto"], "numero": it["numero"], "ementa": it["ementa"],
                             "tipo": "nominal", "quorum": it["quorum"], "aberta": False, "inicio": v["inicio"], "fim": fim,
                             "votos": {pid: x["valor"] for pid, x in it["votos"].items()},
@@ -2010,6 +2042,7 @@ def sessaoEncerrar(ator, proximoTitulo, manterPauta=True):
             proj_salvar(p)
     S["projetosRev"] += 1
     S["casa"]["titulo"] = proximoTitulo
+    eco.efetivar_agendada()  # suspensão do Controle pedida durante a sessão: passa a valer agora
 
 
 @acao("presidente")
@@ -2906,7 +2939,7 @@ def _com_emendas(nome: str, depois):
     ACOES[nome] = (papeis, embrulho)
 
 
-def _apos_encerrar_votacao(resultado=None):
+def _apos_encerrar_votacao(resultado=None, desempate=None):
     v = S["votacao"] or {}
     _emenda_da_pauta(v.get("materia"), v.get("resultado"),
                      {"votacao": v.get("tipo"), "contagem": publico_votacao(v)["contagem"] if v else None})
@@ -3656,6 +3689,9 @@ class Manipulador(BaseHTTPRequestHandler):
         if not getattr(self.server, "redireciona", False):
             return False
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+        if host and not HOST_VALIDO.fullmatch(host):  # Host forjado não vira Location nem entra no HTML
+            self.send_error(400)
+            return True
         caminho = urlparse(self.path).path
         if host in ("localhost", "127.0.0.1", "::1", "") or caminho == "/certificado" or caminho.startswith(("/certificado.", "/certificado/")) \
                 or caminho.startswith("/.well-known/acme-challenge/") or caminho in ("/aovivo", "/radio.mp3"):
@@ -3664,7 +3700,8 @@ class Manipulador(BaseHTTPRequestHandler):
         if destino:
             # Digitado pelo IP (http://192.168.0.12): vai direto ao endereço com cadeado, antes de o navegador mostrar
             # "Não seguro". Aparelho que não alcança o nome público (sem internet/DNS) segue para https://IP como antes.
-            alvo, reserva = json.dumps(f"https://{destino}{self.path}"), json.dumps(f"https://{host}:{PORTA_HTTPS}{self.path}")
+            js = lambda t: json.dumps(t).replace("<", "\\u003c").replace(">", "\\u003e")  # nada fecha o <script>
+            alvo, reserva = js(f"https://{destino}{self.path}"), js(f"https://{host}:{PORTA_HTTPS}{self.path}")
             sonda = json.dumps(f"https://{destino}/marca/legis-icone.png?http-para-nome")
             corpo = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
                      '<title>LEGIS</title><p style="font-family:sans-serif">Abrindo o LEGIS…</p><script>(function(){'
@@ -4753,6 +4790,8 @@ class Manipulador(BaseHTTPRequestHandler):
             return self._json(404, {"erro": "Não encontrado."})
         except TrocaPin:
             return self._json(403, {"erro": "Troque o PIN inicial antes de continuar.", "codigo": "trocarPin"})
+        except Empate as e:  # a tela pede o voto de desempate do Presidente e reenvia
+            return self._json(400, {"erro": str(e), "codigo": "empate"})
         except Erro as e:
             return self._json(400, {"erro": str(e)})
 
@@ -4813,7 +4852,7 @@ class Manipulador(BaseHTTPRequestHandler):
             return self._json(403, {"erro": "PIN atual incorreto."})
         bloqueio.acertou(conta, ip, marca)
         novo = str(corpo.get("novo") or "")
-        erro = seguranca.validar_novo_pin(novo, 6 if ator["papel"] == "presidente" else 4)
+        erro = seguranca.validar_novo_pin(novo, 6 if ator["papel"] == "presidente" else PIN_MINIMO_PARLAMENTAR)
         if erro:
             return self._json(400, {"erro": erro})
         if novo == str(corpo.get("atual")):
@@ -4916,8 +4955,13 @@ def _pin_confere(pid: str, pin: str) -> bool:
 passkeys = passkey.Passkeys(db, S, trava, registrar, confirmar, bloqueio, _pin_confere,
                             lambda pid: parl(pid)["nome"], ACOES_COM_PIN)
 # usuários geridos pelo Controle Aggilli (/v1/ecossistema/..., desligado sem CONTROLE_ECOSSISTEMA_CHAVE)
+def sessao_em_curso() -> bool:
+    """Plenário com atividade: presença registrada, alguém na tribuna ou votação aberta."""
+    return bool(S.get("presenca") or S.get("orador") or (S.get("votacao") or {}).get("aberta"))
+
+
 eco = ecossistema.Ecossistema(db, S, trava, registrar, confirmar, seguranca.hash_pin, uid,
-                              lambda pid: parlRemover(None, pid), Erro)
+                              lambda pid: parlRemover(None, pid), Erro, sessao_em_curso)
 
 
 class ServidorLimitado(ThreadingHTTPServer):

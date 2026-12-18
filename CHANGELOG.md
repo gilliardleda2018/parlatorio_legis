@@ -2,6 +2,24 @@
 
 ## Não publicado
 
+### Correções da auditoria de 18/12/2026
+
+- Suspensão por inadimplência com o plenário em curso (presença, tribuna ou votação aberta) fica agendada e só vale
+  quando a Presidência encerra a sessão, no máximo 12 h depois (`ECOSSISTEMA_LIMITE_SUSPENSAO_AGENDADA`). O Controle
+  recebe `suspensao_agendada`; `reativar` aceita `motivo` e cancela a agendada.
+- Votação secreta: a Presidência não pode mais votar por um parlamentar (`votarPor`); cada um vota no próprio aparelho.
+- Apuração conforme o Regimento: `cfg.empate` (`rejeita` ou `presidente`, com voto de desempate pedido no painel) e
+  `cfg.quorumSimples` (`votos` ou `presenca`), também no modelo da cidade (`regimento.apuracao`). Padrões mantêm o
+  comportamento anterior. No plenário virtual, empate com desempate do Presidente leva a matéria à sessão presencial.
+- Quórum apurado com o número de membros registrado na abertura da votação, não no encerramento.
+- PIN escolhido pelo parlamentar com no mínimo 6 dígitos (`PIN_MINIMO_PARLAMENTAR`); PINs antigos seguem valendo.
+- PIN da Presidência vindo do instalador (`PIN_PRESIDENTE`) passa a exigir troca no primeiro acesso.
+- Redirecionamento HTTP→HTTPS recusa `Host` inválido (400) e escapa a URL dentro do `<script>`.
+- `packaging/painel.py` funciona sem o comando `ip` (os 2 testes de `test_painel` voltam a passar fora do Ubuntu).
+- Licença AGPL-3.0 aplicada: `LICENSE`, cabeçalhos SPDX, seção no README, link "Código-fonte (AGPL-3.0)" no rodapé
+  público e o texto da licença no `.deb` (`/usr/share/doc/legis/copyright`).
+- Tuntum: comentário de "congelada" corrigido (a Câmara é regenerada a cada versão) e `portal.url` fixo.
+
 ### Acessos geridos pelo Controle Aggilli (aggilli-ecossistema-v1)
 
 - Novas rotas assinadas `/v1/ecossistema/...` (`server/ecossistema.py`): o Controle lista a Presidência e os

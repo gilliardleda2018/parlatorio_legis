@@ -1,10 +1,11 @@
 {
-  "_comentario": "Câmara Municipal de Tuntum (MA): pacote já em uso. Congelada: novas versões do LEGIS não regeneram o pacote sozinhas. Para atualizar de propósito: bash packaging/publicar-camara.sh --modelo cidades/tuntum/camara.json --forcar",
+  "_comentario": "Câmara Municipal de Tuntum (MA): Câmara modelo do LEGIS. Não está congelada: cada versão nova do LEGIS regenera o pacote. Contatos, tempos do Regimento e regras de apuração ainda precisam ser preenchidos com os dados oficiais da Câmara (veja cidades/LEIA-ME.md).",
   "versaoModelo": 1,
   "uf": "MA",
   "municipio": "Tuntum",
   "nome": "tuntum",
   "camara": "Câmara Municipal de Tuntum",
   "brasao": "brasao.png",
+  "portal": {"url": "https://www.cmtuntum.legislativomunicipal.com"},
   "youtube": {"link": "https://www.youtube.com/@camaratuntum/live"}
 }

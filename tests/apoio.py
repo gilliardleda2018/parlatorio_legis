@@ -107,7 +107,7 @@ class Servidor:
         if "token" not in r:
             raise AssertionError(f"login falhou: {r}")
         if r["ator"]["deveTrocar"]:
-            novo = "735915" if papel == "presidente" else "8%03d" % (len(self.pins) * 37 % 1000)
+            novo = "735915" if papel == "presidente" else "8%05d" % (len(self.pins) * 3709 % 100000)
             t = self.req("/api/trocar-pin", {"atual": pin, "novo": novo}, r["token"])
             assert t.get("ok"), t
             self.pins[chave] = novo
