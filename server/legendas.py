@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Legendas ao vivo da sessão transmitida.
 
 Enquanto a transmissão está no ar, junta ~6 s do MP3 que vai para a rádio, manda para o processo de

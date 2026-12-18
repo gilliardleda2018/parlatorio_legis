@@ -7,7 +7,7 @@ virtual e sessão remota. A instalação não pergunta nada.
 | Pasta | O que é |
 |---|---|
 | `modelo/` | Ponto de partida. Copie para criar uma cidade nova. |
-| `tuntum/` | Câmara Municipal de Tuntum (MA). Regenerada a cada versão nova do LEGIS, como as outras Câmaras. |
+| `tuntum/` | Câmara Municipal de Tuntum (MA), a Câmara modelo. Regenerada a cada versão nova do LEGIS, como as outras Câmaras. |
 
 ## Uma cidade nova em 3 passos
 
@@ -55,6 +55,8 @@ virtual e sessão remota. A instalação não pergunta nada.
 | `recursos.transcricao`, `recursos.ia` | `auto` | `auto` (decide pela memória da máquina), `sim` ou `nao` |
 | `regimento.tempos` | alerta 60, aparte 60, ordem 180 | Segundos do aviso de fim de fala, do aparte e da questão de ordem |
 | `regimento.fases` | — | Tempo por fase, ex.: `{"ge": {"min": 20, "totalMin": 80}}`. As fases são `pe`, `ge`, `cl`, `od`, `ev`, `ep` e `tl` |
+| `regimento.apuracao.quorumSimples` | `votos` | Quórum da maioria simples: `votos` (sim + não + abstenção) ou `presenca` (presença registrada), conforme o Regimento |
+| `regimento.apuracao.empate` | `rejeita` | Empate na maioria simples: `rejeita` a matéria ou o `presidente` dá o voto de desempate (no plenário virtual, o empate leva a matéria à sessão presencial) |
 
 Campos começados com `_` (como `_comentario`) são só anotações. Um campo com nome errado faz a validação falhar, em
 vez de ser ignorado sem aviso.

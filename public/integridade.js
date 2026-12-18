@@ -12,9 +12,9 @@ if (typeof desenharResumo === 'function') {
     corpo.insertAdjacentHTML('afterbegin', `<div class="cartao ${revisado ? 'neutro' : ''}" style="margin-bottom:10px;border-top-color:var(--${revisado ? 'sim' : 'ambar'})">
       <div class="grupo" style="justify-content:space-between;align-items:center">
         <span>${selo ? `<b>${esc(selo)}</b>` : 'Rascunho feito só com os registros (sem IA).'}</span>
-        <span class="grupo">${revisado ? `<button class="botao pq fantasma" onclick="revisarAtaIA(false)">Voltar a rascunho</button>`
+        <span class="grupo">${revisado ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { revisarAtaIA(false); })}>Voltar a rascunho</button>`
           : `<input class="campo" id="rsRevisor" placeholder="Revisado por (nome)" maxlength="80" style="width:200px">
-             <button class="botao pq principal" onclick="revisarAtaIA(true)">Marcar rascunho como revisado</button>`}</span></div>
+             <button class="botao pq principal" ${on('click', function (ev, el) { revisarAtaIA(true); })}>Marcar rascunho como revisado</button>`}</span></div>
       <small class="suave">O selo sai na ata em PDF e o uso fica no registro público de IA (<a href="/ia" target="_blank" rel="noopener">/ia</a>).</small></div>`);
   };
 }
@@ -35,7 +35,7 @@ async function revisarAtaIA(revisado) {
       Deixe em branco para voltar ao texto padrão (baseado nas diretrizes da UIP e na Portaria 227/2025 da Câmara dos Deputados).
       Para conferir o registro de auditoria e os selos das atas, use <a href="/verificar" target="_blank" rel="noopener">/verificar</a>.</p>
     <textarea class="campo" id="politicaIA" rows="10" style="font:inherit;line-height:1.5"></textarea>
-    <div class="grupo" style="margin-top:8px"><button class="botao principal" onclick="salvarPoliticaIA()">Salvar política</button>
+    <div class="grupo" style="margin-top:8px"><button class="botao principal" ${on('click', function (ev, el) { salvarPoliticaIA(); })}>Salvar política</button>
       <span class="suave" id="politicaIAInfo"></span></div></div>`);
   fetch('/api/ia').then(r => r.json()).then(d => {
     $('politicaIA').value = d.politica;

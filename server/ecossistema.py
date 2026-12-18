@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Usuários do LEGIS geridos pelo Controle Aggilli (protocolo aggilli-ecossistema-v1).
 
 O Controle (controle.aggillintelligence.com.br › Usuários e acesso › Ecossistema) lista, cria, bloqueia, libera,
@@ -14,6 +15,10 @@ No LEGIS não há senha nem e-mail: cada um entra com um PIN. Há uma organizaç
 dois tipos de acesso: o painel da Presidência (conta única, `presidente`, perfil `admin`) e cada parlamentar (id do
 LEGIS, perfil `parlamentar` ou `lider`). A "senha temporária" é um PIN novo de 8 dígitos, devolvido uma vez e trocado
 no primeiro acesso. A suspensão impede o login e o uso das sessões abertas; nada é apagado.
+
+Suspensão com o plenário em curso (presença registrada, orador na tribuna ou votação aberta): fica agendada e só
+vale quando a Presidência encerra a sessão, para não interromper uma votação nem anular a sessão. Se a sessão não
+for encerrada em LIMITE_AGENDADA segundos (padrão 12 h), a suspensão passa a valer mesmo assim.
 """
 import base64
 import hashlib
@@ -32,6 +37,7 @@ JANELA = 120
 MAX_CORPO = 16 * 1024
 NONCE_VALIDADE = 600
 ORG = "1"
+LIMITE_AGENDADA = int(os.environ.get("ECOSSISTEMA_LIMITE_SUSPENSAO_AGENDADA", 12 * 3600))
 PRESIDENTE = "presidente"
 AVISO_SUSPENSA = "Acesso suspenso por pendência financeira; fale com a Aggilli."
 AVISO_BLOQUEADO = "Seu acesso ao LEGIS está bloqueado. Fale com a Presidência da Câmara."
@@ -44,7 +50,7 @@ _ROTAS = [  # (método, padrão do caminho sem a query, operação, lê corpo JS
     ("GET", r"/ecossistema/perfis", "perfis", False),
     ("GET", r"/ecossistema/organizacoes", "organizacoes", False),
     ("POST", rf"/ecossistema/organizacoes/(?P<org>{_ID})/suspender", "suspender", True),
-    ("POST", rf"/ecossistema/organizacoes/(?P<org>{_ID})/reativar", "reativar", False),
+    ("POST", rf"/ecossistema/organizacoes/(?P<org>{_ID})/reativar", "reativar", True),
     ("GET", rf"/ecossistema/organizacoes/(?P<org>{_ID})/usuarios", "usuarios", False),
     ("POST", rf"/ecossistema/organizacoes/(?P<org>{_ID})/usuarios", "criar", True),
     ("PATCH", rf"/ecossistema/organizacoes/(?P<org>{_ID})/usuarios/(?P<uid>{_ID})", "alterar", True),
@@ -104,7 +110,9 @@ class Ecossistema:
     """Liga o protocolo ao estado do LEGIS. `remover_parl(pid)` reaproveita a exclusão do painel (levanta `erro_regra`
     com a mensagem quando não pode, ex.: o parlamentar está com a palavra)."""
 
-    def __init__(self, db, estado, trava, registrar, confirmar, hash_pin, novo_id, remover_parl, erro_regra):
+    def __init__(self, db, estado, trava, registrar, confirmar, hash_pin, novo_id, remover_parl, erro_regra,
+                 sessao_em_curso=lambda: False):
+        self.sessao_em_curso = sessao_em_curso  # plenário com atividade: a suspensão espera o encerramento
         self.db, self.S, self.trava = db, estado, trava
         self.registrar, self.confirmar, self.hash_pin = registrar, confirmar, hash_pin
         self.novo_id, self.remover_parl, self.erro_regra = novo_id, remover_parl, erro_regra
@@ -117,7 +125,28 @@ class Ecossistema:
         return self.S.setdefault("_ecossistema", estado_padrao())
 
     def suspensa(self) -> bool:
-        return bool(self.e.get("suspensao"))
+        """Suspensão valendo agora. Agendada (plenário em curso) só vale depois do encerramento ou do limite."""
+        x = self.e.get("suspensao")
+        if not x:
+            return False
+        if x.get("agendada"):
+            return time.time() >= x.get("limite", 0)
+        return True
+
+    def suspensao_agendada(self) -> bool:
+        x = self.e.get("suspensao")
+        return bool(x and x.get("agendada") and not self.suspensa())
+
+    def efetivar_agendada(self, motivo_evento: str = "sessao_encerrada"):
+        """Chamado (sob a trava) quando a Presidência encerra a sessão: a suspensão agendada passa a valer."""
+        x = self.e.get("suspensao")
+        if not x or not x.get("agendada"):
+            return False
+        x.pop("agendada", None)
+        x.pop("limite", None)
+        x["efetivadaEm"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._auditar(x.get("ator") or "sistema", "suspensao_efetivada", evento=motivo_evento)
+        return True
 
     def bloqueado(self, pid) -> bool:
         return bool(pid) and pid in self.e["bloqueados"]
@@ -215,8 +244,14 @@ class Ecossistema:
     def _suspensao(self) -> dict:
         x = self.e.get("suspensao")
         if not x:
-            return {"suspensa": False, "suspensa_motivo": None, "suspensa_em": None}
-        return {"suspensa": True, "suspensa_motivo": x["motivo"], "suspensa_em": x["em"]}
+            return {"suspensa": False, "suspensa_motivo": None, "suspensa_em": None, "suspensao_agendada": False}
+        if self.suspensao_agendada():  # o Controle vê que foi aceita, mas ainda não vale
+            limite = datetime.fromtimestamp(x["limite"], timezone.utc).isoformat(timespec="seconds")
+            return {"suspensa": False, "suspensa_motivo": x["motivo"], "suspensa_em": None, "suspensao_agendada": True,
+                    "suspensao_pedida_em": x["em"], "suspensao_limite": limite,
+                    "aviso": "Sessão do plenário em curso: a suspensão vale quando a sessão for encerrada."}
+        return {"suspensa": True, "suspensa_motivo": x["motivo"], "suspensa_em": x.get("efetivadaEm") or x["em"],
+                "suspensao_agendada": False}
 
     @staticmethod
     def _so_admin(acao: str):
@@ -234,22 +269,28 @@ class Ecossistema:
 
     def _suspender(self, ator, uid, corpo):
         """Por inadimplência: nenhum login entra (Presidência inclusive) e as sessões abertas param de valer. Nada
-        é apagado; os acessos (tokens) ficam guardados e voltam a valer ao reativar, se não tiverem expirado."""
+        é apagado; os acessos (tokens) ficam guardados e voltam a valer ao reativar, se não tiverem expirado.
+        Com o plenário em curso, fica agendada para o encerramento da sessão (no máximo LIMITE_AGENDADA)."""
         motivo = str(corpo.get("motivo") or "").strip()
         if not 5 <= len(motivo) <= 300:
             raise Recusa(422, "Informe o motivo da suspensão (5 a 300 caracteres)")
-        if self.suspensa():
-            raise Recusa(409, "A Câmara já está suspensa")
+        if self.e.get("suspensao"):
+            raise Recusa(409, "A Câmara já está suspensa" if self.suspensa() else "A suspensão já está agendada")
         self.e["suspensao"] = {"motivo": motivo, "em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ator": ator[:80]}
-        self._auditar(ator, "suspender", motivo=motivo)
+        agendada = bool(self.sessao_em_curso())
+        if agendada:
+            self.e["suspensao"].update(agendada=True, limite=int(time.time()) + LIMITE_AGENDADA)
+        self._auditar(ator, "suspender", motivo=motivo, agendada=agendada)
         self.confirmar()
         return {"id": int(ORG), **self._suspensao()}
 
     def _reativar(self, ator, uid, corpo):
-        if not self.suspensa():
+        if not self.e.get("suspensao"):
             raise Recusa(409, "A Câmara não está suspensa")
+        motivo = str((corpo or {}).get("motivo") or "").strip()[:300]
+        agendada = self.suspensao_agendada()
         self.e["suspensao"] = None
-        self._auditar(ator, "reativar")
+        self._auditar(ator, "reativar", **({"motivo": motivo} if motivo else {}), cancelouAgendada=agendada)
         self.confirmar()
         return {"id": int(ORG), **self._suspensao()}
 

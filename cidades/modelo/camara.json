@@ -19,6 +19,7 @@
   "recursos": {"transcricao": "auto", "ia": "auto"},
   "regimento": {
     "tempos": {"alerta": 60, "aparte": 60, "ordem": 180},
-    "fases": {}
+    "fases": {},
+    "apuracao": {"quorumSimples": "votos", "empate": "rejeita"}
   }
 }

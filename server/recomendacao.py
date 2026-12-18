@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Recomenda boas práticas (boas_praticas.json) para cada parlamentar.
 
 Nota de 0 a 100, sempre com os motivos que a explicam:

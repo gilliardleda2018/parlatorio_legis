@@ -1,5 +1,15 @@
 /* Painel do Presidente */
 const A = (nome, args) => PL.acao('presidente', nome, args).catch(() => {});
+/* encerra e apura; em empate com desempate do Presidente (Regimento), pede o voto dele e reenvia */
+async function encerrarVotacao() {
+  if (!confirm('Encerrar a votação e apurar o resultado?')) return;
+  try { await PL.acao('presidente', 'votacaoEncerrar', {}); } catch (e) {
+    if (e.codigo !== 'empate') return;
+    const d = prompt('Empate. Voto de desempate do Presidente: digite SIM ou NÃO.') || '';
+    const v = d.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (v === 'sim' || v === 'nao') A('votacaoEncerrar', { desempate: v });
+  }
+}
 const $ = id => document.getElementById(id);
 const { esc, avatar, sigla, parl, fase, tempo, hora } = PL;
 let abaAtual = 'sessao';
@@ -58,7 +68,7 @@ function desenharSessao() {
   $('fases').innerHTML = S.fases.map(f => {
     const n = (S.filas[f.id] || []).length;
     const usado = PL.usadoNaFase(f.id), total = f.totalMin * 60000;
-    return `<button type="button" class="fase ${f.id === S.faseAtual ? 'ativa' : ''}" aria-pressed="${f.id === S.faseAtual}" onclick="A('setFase',{id:'${f.id}'})">
+    return `<button type="button" class="fase ${f.id === S.faseAtual ? 'ativa' : ''}" aria-pressed="${f.id === S.faseAtual}" ${on('click', function (ev, el) { A('setFase',{id:`${f.id}`}); })}>
       <div class="t"><span>${esc(f.nome)} <small class="suave">· ${f.min} min</small></span><span class="conta">${n}</span></div>
       ${total ? `<div class="barra ${usado > total ? 'n-fim' : usado > total * .85 ? 'n-alerta' : ''}" data-fase="${f.id}"><i style="width:${Math.min(100, usado / total * 100)}%"></i></div>
       <small class="suave tnum" data-fase-txt="${f.id}">${tempo(usado)} de ${tempo(total)}</small>` : ''}</button>`;
@@ -72,21 +82,21 @@ function desenharSessao() {
     return `<li><span class="ord">${k + 1}</span>${avatar(p)}
       <span class="nm"><b>${esc(p.nome)}</b>${sigla(p.partido)}${e.bonus ? ` <small>+${Math.round(e.bonus / 60)} min cedidos</small>` : ''}</span>
       <span class="acoes">
-        <button class="botao pq" title="Subir" onclick="A('mover',{pid:'${e.pid}',d:-1})">↑</button>
-        <button class="botao pq" title="Descer" onclick="A('mover',{pid:'${e.pid}',d:1})">↓</button>
-        <button class="botao pq" title="Ceder o tempo a outro inscrito" onclick="ceder('${e.pid}')">Ceder</button>
-        <button class="botao pq ok" onclick="A('chamar',{pid:'${e.pid}'})">Chamar</button>
-        <button class="botao pq fantasma" title="Retirar inscrição" onclick="A('desinscrever',{pid:'${e.pid}'})">✕</button>
+        <button class="botao pq" title="Subir" ${on('click', function (ev, el) { A('mover',{pid:`${e.pid}`,d:-1}); })}>↑</button>
+        <button class="botao pq" title="Descer" ${on('click', function (ev, el) { A('mover',{pid:`${e.pid}`,d:1}); })}>↓</button>
+        <button class="botao pq" title="Ceder o tempo a outro inscrito" ${on('click', function (ev, el) { ceder(`${e.pid}`); })}>Ceder</button>
+        <button class="botao pq ok" ${on('click', function (ev, el) { A('chamar',{pid:`${e.pid}`}); })}>Chamar</button>
+        <button class="botao pq fantasma" title="Retirar inscrição" ${on('click', function (ev, el) { A('desinscrever',{pid:`${e.pid}`}); })}>✕</button>
       </span></li>`;
   }).join('') : '<li class="vazio" style="background:none">Ninguém inscrito nesta fase.</li>';
 
   $('faixaCongelado').innerHTML = S.congelado
     ? `<div class="congelado-faixa"><span style="font-size:28px">❄</span><div><b>Plenário congelado</b><br>
         <span class="suave">${S.congelado.motivo ? esc(S.congelado.motivo) + ' · ' : ''}desde ${hora(S.congelado.inicio)} · todos os microfones fechados e cronômetros parados</span></div>
-        <span class="esp"></span><button class="botao ok gr" onclick="A('descongelarPlenario')">▶ Retomar a sessão</button></div>`
+        <span class="esp"></span><button class="botao ok gr" ${on('click', function (ev, el) { A('descongelarPlenario'); })}>▶ Retomar a sessão</button></div>`
     : `<div class="controle-plenario">
-        <button class="botao pq fantasma" onclick="A('fecharTodos')" title="Fecha os microfones de bancada liberados">Fechar microfones de bancada</button>
-        <button class="botao pq azul" onclick="congelarPlenario()" title="Tumulto: para todos os tempos e fecha todos os microfones">❄ Congelar plenário</button></div>`;
+        <button class="botao pq fantasma" ${on('click', function (ev, el) { A('fecharTodos'); })} title="Fecha os microfones de bancada liberados">Fechar microfones de bancada</button>
+        <button class="botao pq azul" ${on('click', function (ev, el) { congelarPlenario(); })} title="Tumulto: para todos os tempos e fecha todos os microfones">❄ Congelar plenário</button></div>`;
 
   desenharTribuna();
   desenharPedidos();
@@ -110,22 +120,22 @@ function desenharTribuna() {
   const S = PL.estado, o = S.orador, i = S.interr;
   const m = S.pauta.find(x => x.id === S.materiaAtual);
   $('faixaMateria').innerHTML = m ? `<div class="materia-faixa"><span class="chip">${esc(PL.SITUACOES[m.situacao])}</span>
-    <span class="nm"><b>${esc(m.numero)}</b> — ${esc(m.ementa)}</span><button class="botao pq fantasma" onclick="A('materiaAtual',{})">Tirar da tela</button></div>` : '';
+    <span class="nm"><b>${esc(m.numero)}</b> — ${esc(m.ementa)}</span><button class="botao pq fantasma" ${on('click', function (ev, el) { A('materiaAtual',{}); })}>Tirar da tela</button></div>` : '';
 
   const opcoes = S.parls.filter(p => p.id !== o?.pid).map(p => `<option value="${p.id}" ${p.id === selInterr ? 'selected' : ''}>${esc(p.nome)} (${esc(p.partido)})${S.presenca[p.id] ? '' : ' — ausente'}</option>`).join('');
   const blocoInterr = i ? `<div class="interrupcao"><span class="chip interr"><span class="ponto"></span>${PL.TIPOS[i.tipo]}</span>
       ${avatar(parl(i.pid))}<b>${esc(parl(i.pid).nome)}</b><span class="t tnum" id="tInterr"></span>
-      <button class="botao pq" onclick="A('addTempoInterr',{seg:30})">+30 s</button>
-      <button class="botao pq" onclick="A('encerrarInterr')">Encerrar ${PL.TIPOS[i.tipo].toLowerCase()}</button>
-      <button class="botao pq perigo" onclick="cortar('${i.pid}')" title="Encerra e corta o microfone">Cortar microfone</button></div>`
-    : `<div class="pedir"><select class="campo" id="selInterr" onchange="selInterr=this.value"><option value="">Parlamentar solicitante…</option>${opcoes}</select>
-      <button class="botao" onclick="interromper('aparte')" ${o?.start ? '' : 'disabled'} title="Exige orador com a palavra">Aparte</button>
-      <button class="botao" onclick="interromper('ordem')">Questão de ordem</button>
-      <button class="botao" onclick="interromper('pelaordem')">Pela ordem</button></div>`;
+      <button class="botao pq" ${on('click', function (ev, el) { A('addTempoInterr',{seg:30}); })}>+30 s</button>
+      <button class="botao pq" ${on('click', function (ev, el) { A('encerrarInterr'); })}>Encerrar ${PL.TIPOS[i.tipo].toLowerCase()}</button>
+      <button class="botao pq perigo" ${on('click', function (ev, el) { cortar(`${i.pid}`); })} title="Encerra e corta o microfone">Cortar microfone</button></div>`
+    : `<div class="pedir"><select class="campo" id="selInterr" ${on('change', function (ev, el) { selInterr=el.value; })}><option value="">Parlamentar solicitante…</option>${opcoes}</select>
+      <button class="botao" ${on('click', function (ev, el) { interromper('aparte'); })} ${o?.start ? '' : 'disabled'} title="Exige orador com a palavra">Aparte</button>
+      <button class="botao" ${on('click', function (ev, el) { interromper('ordem'); })}>Questão de ordem</button>
+      <button class="botao" ${on('click', function (ev, el) { interromper('pelaordem'); })}>Pela ordem</button></div>`;
 
   if (!o) {
     $('tribuna').innerHTML = `<p class="suave" style="font-size:20px;margin:26px 0 18px">Tribuna livre — nenhum orador.</p>
-      <button class="botao principal gr" onclick="A('proximo')" ${fila().length ? '' : 'disabled'}>Chamar próximo inscrito</button>
+      <button class="botao principal gr" ${on('click', function (ev, el) { A('proximo'); })} ${fila().length ? '' : 'disabled'}>Chamar próximo inscrito</button>
       ${blocoInterr}`;
     return;
   }
@@ -139,19 +149,19 @@ function desenharTribuna() {
     <div class="barra" id="bOrador"><i></i></div>
     <div class="grupo">
       ${o.congelado
-        ? `<button class="botao azul gr" onclick="A('descongelar')" ${S.congelado ? 'disabled' : ''}>▶ Descongelar</button>`
-        : `<button class="botao ${o.start ? '' : 'ok'} gr" onclick="alternar()" ${i?.pausouOrador || S.congelado ? 'disabled' : ''}>${o.start ? '⏸ Pausar' : o.inicio ? '▶ Retomar' : '▶ Iniciar'}</button>
-           <button class="botao azul gr" onclick="congelarOrador()" title="Para o tempo e corta o microfone (tumulto, excesso)">❄ Congelar</button>`}
-      <button class="botao perigo gr" onclick="A('encerrar')">■ Encerrar</button>
-      <button class="botao principal gr" onclick="A('proximo')">Próximo ⏭</button>
+        ? `<button class="botao azul gr" ${on('click', function (ev, el) { A('descongelar'); })} ${S.congelado ? 'disabled' : ''}>▶ Descongelar</button>`
+        : `<button class="botao ${o.start ? '' : 'ok'} gr" ${on('click', function (ev, el) { alternar(); })} ${i?.pausouOrador || S.congelado ? 'disabled' : ''}>${o.start ? '⏸ Pausar' : o.inicio ? '▶ Retomar' : '▶ Iniciar'}</button>
+           <button class="botao azul gr" ${on('click', function (ev, el) { congelarOrador(); })} title="Para o tempo e corta o microfone (tumulto, excesso)">❄ Congelar</button>`}
+      <button class="botao perigo gr" ${on('click', function (ev, el) { A('encerrar'); })}>■ Encerrar</button>
+      <button class="botao principal gr" ${on('click', function (ev, el) { A('proximo'); })}>Próximo ⏭</button>
     </div>
     <div class="grupo" style="margin-top:8px">
       <span class="detalhe" style="align-self:center">Adicionar tempo:</span>
-      <button class="botao" onclick="A('addTempo',{seg:30})">+30 s</button>
-      <button class="botao" onclick="A('addTempo',{seg:60})">+1 min</button>
-      <button class="botao" onclick="A('addTempo',{seg:120})">+2 min</button>
-      <button class="botao" onclick="A('addTempo',{seg:300})">+5 min</button>
-      <button class="botao fantasma" onclick="tempoPersonalizado()">Outro…</button>
+      <button class="botao" ${on('click', function (ev, el) { A('addTempo',{seg:30}); })}>+30 s</button>
+      <button class="botao" ${on('click', function (ev, el) { A('addTempo',{seg:60}); })}>+1 min</button>
+      <button class="botao" ${on('click', function (ev, el) { A('addTempo',{seg:120}); })}>+2 min</button>
+      <button class="botao" ${on('click', function (ev, el) { A('addTempo',{seg:300}); })}>+5 min</button>
+      <button class="botao fantasma" ${on('click', function (ev, el) { tempoPersonalizado(); })}>Outro…</button>
     </div>
     ${blocoInterr}
     <div class="atalhos"><kbd>Espaço</kbd> iniciar/pausar · <kbd>C</kbd> congelar · <kbd>N</kbd> próximo · <kbd>E</kbd> encerrar · <kbd>+</kbd> 1 minuto · <kbd>T</kbd> tempo</div>`;
@@ -182,10 +192,10 @@ function cortar(pid) {
 const liberar = pid => A('cortarMic', { pid, cortar: false });
 function micBotoes(pid) {
   const m = PL.mic(pid);
-  if (m === 'cortado') return `<button class="botao pq mic-bt cortado" title="Microfone cortado — clique para liberar" onclick="liberar('${pid}')">🔇</button>`;
+  if (m === 'cortado') return `<button class="botao pq mic-bt cortado" title="Microfone cortado — clique para liberar" ${on('click', function (ev, el) { liberar(`${pid}`); })}>🔇</button>`;
   return `<button class="botao pq mic-bt ${m === 'aberto' || m === 'tribuna' ? 'aberto' : ''}" title="${m === 'aberto' ? 'Fechar microfone de bancada' : 'Abrir microfone de bancada'}"
-      onclick="A('micManual',{pid:'${pid}',aberto:${m !== 'aberto'}})">🎙</button>
-    <button class="botao pq mic-bt" title="Cortar microfone (bloquear)" onclick="cortar('${pid}')">✂</button>`;
+      ${on('click', function (ev, el) { A('micManual',{pid:`${pid}`,aberto:(m !== 'aberto')}); })}>🎙</button>
+    <button class="botao pq mic-bt" title="Cortar microfone (bloquear)" ${on('click', function (ev, el) { cortar(`${pid}`); })}>✂</button>`;
 }
 function tempoPersonalizado() {
   const alvo = PL.estado.interr ? 'interr' : 'orador';
@@ -214,8 +224,8 @@ function desenharPedidos() {
   $('pedidos').innerHTML = S.pedidos.length ? S.pedidos.map(x => {
     const p = parl(x.pid);
     return `<li>${avatar(p)}<span class="nm"><b>${esc(p.nome)}</b><small>${PL.TIPOS[x.tipo]}${x.tipo === 'inscricao' ? ' · ' + esc(fase(x.fase).nome) : ''} · ${hora(x.ts)}</small></span>
-      <span class="acoes"><button class="botao pq ok" onclick="A('atenderPedido',{id:'${x.id}',aprovar:true})">${x.tipo === 'inscricao' ? 'Inscrever' : 'Conceder'}</button>
-      <button class="botao pq fantasma" title="Recusar" onclick="A('atenderPedido',{id:'${x.id}',aprovar:false})">✕</button></span></li>`;
+      <span class="acoes"><button class="botao pq ok" ${on('click', function (ev, el) { A('atenderPedido',{id:`${x.id}`,aprovar:true}); })}>${x.tipo === 'inscricao' ? 'Inscrever' : 'Conceder'}</button>
+      <button class="botao pq fantasma" title="Recusar" ${on('click', function (ev, el) { A('atenderPedido',{id:`${x.id}`,aprovar:false}); })}>✕</button></span></li>`;
   }).join('') : '<li class="vazio" style="background:none">Nenhum pedido pendente.</li>';
 }
 
@@ -233,9 +243,9 @@ function desenharParlsRapido() {
     const inscrito = f.some(e => e.pid === p.id), tribuna = S.orador?.pid === p.id, pres = !!S.presenca[p.id];
     return `<li style="${pres ? '' : 'opacity:.55'}">${avatar(p)}<span class="nm"><b>${esc(p.nome)}</b>${sigla(p.partido)} <small>${pres ? 'presente' : 'ausente'}</small></span>
       <span class="acoes">${tribuna ? '<span class="chip vivo"><span class="ponto"></span>Tribuna</span>'
-        : inscrito ? `<button class="botao pq fantasma" onclick="A('desinscrever',{pid:'${p.id}'})">Inscrito ✓</button>`
-        : `<button class="botao pq" onclick="A('inscrever',{pid:'${p.id}'})">+ Inscrever</button>`}
-      ${tribuna ? '' : `<button class="botao pq" title="Conceder a palavra agora (chamar à tribuna)" onclick="A('chamar',{pid:'${p.id}'})">Tribuna</button>`}
+        : inscrito ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { A('desinscrever',{pid:`${p.id}`}); })}>Inscrito ✓</button>`
+        : `<button class="botao pq" ${on('click', function (ev, el) { A('inscrever',{pid:`${p.id}`}); })}>+ Inscrever</button>`}
+      ${tribuna ? '' : `<button class="botao pq" title="Conceder a palavra agora (chamar à tribuna)" ${on('click', function (ev, el) { A('chamar',{pid:`${p.id}`}); })}>Tribuna</button>`}
       ${micBotoes(p.id)}</span></li>`;
   }).join('');
 }
@@ -257,11 +267,11 @@ function desenharPauta() {
     <span class="nm"><b>${esc(m.numero)}</b><span style="display:block;font-size:14px;margin:2px 0 4px">${esc(m.ementa)}</span>
       <small>${m.autor ? 'Autoria: ' + esc(m.autor) + ' · ' : ''}</small><span class="chip ${m.situacao === 'aprovada' ? 'sim' : m.situacao === 'rejeitada' ? 'nao' : m.situacao === 'em_votacao' ? 'ambar' : ''}">${PL.SITUACOES[m.situacao] || m.situacao}</span></span>
     <span class="acoes" style="max-width:250px">
-      <button class="botao pq" onclick="A('materiaMover',{id:'${m.id}',d:-1})">↑</button><button class="botao pq" onclick="A('materiaMover',{id:'${m.id}',d:1})">↓</button>
-      <button class="botao pq" onclick="A('materiaAtual',{id:'${m.id}'})" title="Mostrar no telão">Em discussão</button>
-      <button class="botao pq principal" onclick="abrirVotacao('${m.id}')" ${v?.aberta ? 'disabled' : ''}>Votar</button>
-      <button class="botao pq fantasma" onclick="editarMateria('${m.id}')">Editar</button>
-      <button class="botao pq fantasma" onclick="if(confirm('Remover esta matéria da pauta?'))A('materiaRemover',{id:'${m.id}'})">✕</button>
+      <button class="botao pq" ${on('click', function (ev, el) { A('materiaMover',{id:`${m.id}`,d:-1}); })}>↑</button><button class="botao pq" ${on('click', function (ev, el) { A('materiaMover',{id:`${m.id}`,d:1}); })}>↓</button>
+      <button class="botao pq" ${on('click', function (ev, el) { A('materiaAtual',{id:`${m.id}`}); })} title="Mostrar no telão">Em discussão</button>
+      <button class="botao pq principal" ${on('click', function (ev, el) { abrirVotacao(`${m.id}`); })} ${v?.aberta ? 'disabled' : ''}>Votar</button>
+      <button class="botao pq fantasma" ${on('click', function (ev, el) { editarMateria(`${m.id}`); })}>Editar</button>
+      <button class="botao pq fantasma" ${on('click', function (ev, el) { if(confirm('Remover esta matéria da pauta?'))A('materiaRemover',{id:`${m.id}`}); })}>✕</button>
     </span></li>`).join('') : '<li class="vazio" style="background:none">Pauta vazia.</li>';
 
   if (!v) {
@@ -275,7 +285,7 @@ function desenharPauta() {
       corpo = `<div class="votos">${S.parls.map(p => {
         const voto = v.votos[p.id], aus = !presentes[p.id];
         return `<div class="voto ${aus ? 'ausente' : ''} ${(v.divergencias || []).includes(p.id) ? 'divergiu' : ''}" ${(v.divergencias || []).includes(p.id) ? 'title="Votou diferente da orientação da bancada"' : ''}>${avatar(p)}<span class="nm" title="${esc(p.nome)}">${esc(p.nome)}</span>
-          ${v.aberta && !aus ? `<span class="bts">${['sim', 'nao', 'abst'].map(x => `<button class="${x} ${voto === x ? 'on' : ''}" title="${PL.VOTOS[x]}" onclick="A('votarPor',{pid:'${p.id}',valor:'${x}'})">${x === 'abst' ? 'A' : x === 'sim' ? 'S' : 'N'}</button>`).join('')}</span>`
+          ${v.aberta && !aus ? `<span class="bts">${['sim', 'nao', 'abst'].map(x => `<button class="${x} ${voto === x ? 'on' : ''}" title="${PL.VOTOS[x]}" ${on('click', function (ev, el) { A('votarPor',{pid:`${p.id}`,valor:`${x}`}); })}>${x === 'abst' ? 'A' : x === 'sim' ? 'S' : 'N'}</button>`).join('')}</span>`
             : `<span class="chip ${voto || ''}">${voto ? PL.VOTOS[voto] : aus ? 'Ausente' : '—'}</span>`}</div>`;
       }).join('')}</div>`;
     } else if (v.tipo === 'secreta') {
@@ -288,18 +298,18 @@ function desenharPauta() {
       ${v.tipo === 'nominal' && v.aberta ? `<div class="grupo" style="margin:4px 0 8px"><span class="detalhe">Registrar orientação:</span>
         <select class="campo" id="orBancada" style="width:auto">${[...new Set(S.parls.map(PL.bancada))].filter(Boolean).sort().map(b => `<option>${esc(b)}</option>`).join('')}</select>
         <select class="campo" id="orValor" style="width:auto">${Object.entries(PL.ORIENTACOES).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}<option value="">(retirar)</option></select>
-        <button class="botao pq" onclick="A('orientar',{orientacao:$('orValor').value,bancada_nome:$('orBancada').value})">Registrar</button></div>` : ''}
+        <button class="botao pq" ${on('click', function (ev, el) { A('orientar',{orientacao:$('orValor').value,bancada_nome:$('orBancada').value}); })}>Registrar</button></div>` : ''}
       ${!v.aberta && (v.divergencias || []).length ? `<p class="detalhe">${v.divergencias.length} voto(s) diferente(s) da orientação da bancada (contorno tracejado).</p>` : ''}
       ${v.resultado ? `<div class="resultado ${v.resultado}">${PL.SITUACOES[v.resultado].toUpperCase()}</div>` : ''}
       ${corpo}
       <div class="grupo" style="margin-top:14px;justify-content:flex-end">
         ${v.aberta ? (v.tipo === 'simbolica'
           ? `<span class="detalhe" style="margin-right:auto">“Os que aprovam permaneçam como se encontram.”</span>
-             <button class="botao ok" onclick="A('votacaoEncerrar',{resultado:'aprovada'})">Declarar aprovada</button>
-             <button class="botao perigo" onclick="A('votacaoEncerrar',{resultado:'rejeitada'})">Declarar rejeitada</button>`
-          : `<button class="botao principal" onclick="if(confirm('Encerrar a votação e apurar o resultado?'))A('votacaoEncerrar')">Encerrar e apurar</button>`)
-          + `<button class="botao fantasma" onclick="if(confirm('Cancelar esta votação? Os votos serão descartados.'))A('votacaoCancelar')">Cancelar</button>`
-        : `<button class="botao" onclick="A('votacaoLimpar')">Tirar resultado do telão</button>`}
+             <button class="botao ok" ${on('click', function (ev, el) { A('votacaoEncerrar',{resultado:'aprovada'}); })}>Declarar aprovada</button>
+             <button class="botao perigo" ${on('click', function (ev, el) { A('votacaoEncerrar',{resultado:'rejeitada'}); })}>Declarar rejeitada</button>`
+          : `<button class="botao principal" ${on('click', function (ev, el) { encerrarVotacao(); })}>Encerrar e apurar</button>`)
+          + `<button class="botao fantasma" ${on('click', function (ev, el) { if(confirm('Cancelar esta votação? Os votos serão descartados.'))A('votacaoCancelar'); })}>Cancelar</button>`
+        : `<button class="botao" ${on('click', function (ev, el) { A('votacaoLimpar'); })}>Tirar resultado do telão</button>`}
       </div>`;
   }
   $('votacoes').innerHTML = S.votacoes.length ? `<table class="tab"><tr><th>Matéria</th><th>Tipo</th><th>Sim</th><th>Não</th><th>Abst.</th><th>Resultado</th></tr>${S.votacoes.map(x => `<tr><td><b>${esc(x.numero)}</b></td><td>${x.tipo}</td>
@@ -346,13 +356,13 @@ function desenharPlenario() {
   $('tabParls').innerHTML = S.parls.map(p => {
     const pres = S.presenca[p.id];
     return `<tr><td style="width:52px">${avatar(p)}</td><td><b>${esc(p.nome)}</b>${p.lider ? ' <span class="chip" style="font-size:10px">Líder</span>' : ''}</td><td>${sigla(p.partido)}</td>
-      <td><select class="campo" style="width:auto;padding:4px 6px;font-size:13px" onchange="A('parlBloco',{id:'${p.id}',bloco:this.value})">${Object.entries(NOMES_BLOCO).map(([k, v]) => `<option value="${k}" ${(p.bloco || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <td><select class="campo" style="width:auto;padding:4px 6px;font-size:13px" ${on('change', function (ev, el) { A('parlBloco',{id:`${p.id}`,bloco:el.value}); })}>${Object.entries(NOMES_BLOCO).map(([k, v]) => `<option value="${k}" ${(p.bloco || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         ${sugestoesBloco?.[p.id] && sugestoesBloco[p.id].bloco !== (p.bloco || '') ? `<br><small class="suave" title="Votou com a maioria da situação em ${sugestoesBloco[p.id].pct}% das votações nominais">pelo voto: ${NOMES_BLOCO[sugestoesBloco[p.id].bloco]} (${sugestoesBloco[p.id].pct}%)</small>` : ''}</td>
       <td class="tnum">${p.canal || '—'}</td><td><span class="grupo" style="gap:4px;flex-wrap:nowrap;align-items:center">${PL.micChip(p.id)}${micBotoes(p.id)}</span></td>
-      <td><label class="linha" style="justify-content:flex-start"><input type="checkbox" ${pres ? 'checked' : ''} onchange="A('presenca',{pid:'${p.id}',presente:this.checked})"> ${pres ? 'Presente' : 'Ausente'}</label></td>
+      <td><label class="linha" style="justify-content:flex-start"><input type="checkbox" ${pres ? 'checked' : ''} ${on('change', function (ev, el) { A('presenca',{pid:`${p.id}`,presente:el.checked}); })}> ${pres ? 'Presente' : 'Ausente'}</label></td>
       <td class="suave tnum">${pres ? hora(pres) : '—'}</td>
-      <td style="text-align:right"><button class="botao pq" onclick="editarParl('${p.id}')">Editar</button>
-      <button class="botao pq fantasma" onclick="if(confirm('Remover ${esc(p.nome)}?'))A('parlRemover',{id:'${p.id}'})">✕</button></td></tr>`;
+      <td style="text-align:right"><button class="botao pq" ${on('click', function (ev, el) { editarParl(`${p.id}`); })}>Editar</button>
+      <button class="botao pq fantasma" ${on('click', function (ev, el) { if(confirm(`Remover ${p.nome}?`))A('parlRemover',{id:`${p.id}`}); })}>✕</button></td></tr>`;
   }).join('');
 }
 async function todosPresentes(v) {
@@ -363,7 +373,7 @@ function editarParl(id) {
   dialogo(id ? 'Editar parlamentar' : 'Novo parlamentar', `
     ${id ? `<div style="display:flex;gap:12px;align-items:center">${avatar(p, '', 'width:72px;height:72px;font-size:24px')}
       <label class="rot">Foto<input type="file" accept="image/*" id="dFoto"></label>
-      ${p.fotoV ? `<button class="botao pq fantasma" onclick="A('imagem',{alvo:'${id}'}).then(()=>dlg.close())">Remover foto</button>` : ''}</div>` : ''}
+      ${p.fotoV ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { A('imagem',{alvo:`${id}`}).then(()=>dlg.close()); })}>Remover foto</button>` : ''}</div>` : ''}
     <label class="rot">Nome parlamentar<input class="campo" id="dNome" value="${esc(p.nome)}"></label>
     <label class="rot">Partido<input class="campo" id="dPartido" value="${esc(p.partido)}" list="dlPartidos"></label>
     <datalist id="dlPartidos">${Object.keys(PL.estado.partidos).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
@@ -407,7 +417,7 @@ function desenharRelatorios() {
         <span style="flex:1"></span>${g.fim ? `<span class="suave tnum" style="font-size:12px">${(g.bytes / 1048576).toFixed(1)} MB</span>` : '<span class="rec">gravando</span>'}</div>
       ${g.fim ? `<audio controls preload="none" src="/gravacao/${g.id}.${g.ext}"></audio>
       <div class="grupo"><a class="botao pq" href="/gravacao/${g.id}.${g.ext}?baixar=1">Baixar</a>
-        <button class="botao pq fantasma" onclick="if(confirm('Apagar esta gravação? Não pode ser desfeito.'))A('gravacaoRemover',{id:'${g.id}'})">Apagar</button></div>
+        <button class="botao pq fantasma" ${on('click', function (ev, el) { if(confirm('Apagar esta gravação? Não pode ser desfeito.'))A('gravacaoRemover',{id:`${g.id}`}); })}>Apagar</button></div>
       ${transcricaoHtml(g)}` : ''}
     </div>`).join('') : '<p class="vazio">Nenhuma gravação. Ative “Gravar falas” na aba Sessão.</p>';
 
@@ -462,6 +472,7 @@ function carregarConfig() {
   $('cDesconta').checked = c.desconta; $('cCorte').checked = c.corte; $('cSom').checked = c.som;
   $('cAuto').checked = c.autoInscricao; $('cExige').checked = c.exigePresenca; $('cPresCel').checked = c.presencaCelular;
   $('cTranscPub').checked = !!c.transcricaoAutoPublicar;
+  $('cQuorumSimples').value = c.quorumSimples || 'votos'; $('cEmpate').value = c.empate || 'rejeita';
   cfgFases = S.fases.map(f => ({ ...f })); desenharFases();
   cfgPartidos = Object.entries(S.partidos); desenharPartidos();
   $('sUrl').value = S.sapl.url || ''; $('sAnos').value = new Date().getFullYear();
@@ -822,29 +833,30 @@ function pintarNivel() {
   $('gravNivel').firstElementChild.style.width = pct + '%';
 }
 function desenharCores() {
-  $('cCores').innerHTML = CORES.map(c => `<button type="button" style="background:${c}" class="${$('cDestaque').value === c ? 'on' : ''}" title="${c}" onclick="$('cDestaque').value='${c}';previaCor()"></button>`).join('');
+  $('cCores').innerHTML = CORES.map(c => `<button type="button" style="background:${c}" class="${$('cDestaque').value === c ? 'on' : ''}" title="${c}" ${on('click', function (ev, el) { $('cDestaque').value=`${c}`;previaCor(); })}></button>`).join('');
 }
 function previaCor() { document.documentElement.style.setProperty('--destaque', $('cDestaque').value); desenharCores(); }
 $('cDestaque').oninput = previaCor;
 $('cTema').onchange = () => { document.documentElement.dataset.tema = $('cTema').value; };
 function desenharFases() {
   $('cFases').innerHTML = cfgFases.map((f, k) => `<tr>
-    <td><input class="campo" value="${esc(f.nome)}" oninput="cfgFases[${k}].nome=this.value"></td>
-    <td><input class="campo" type="number" min="0.5" step="0.5" value="${f.min}" oninput="cfgFases[${k}].min=+this.value" style="width:80px"></td>
-    <td><input class="campo" type="number" min="0" step="5" value="${f.totalMin}" oninput="cfgFases[${k}].totalMin=+this.value" style="width:90px"></td>
-    <td><button class="botao pq fantasma" onclick="cfgFases.splice(${k},1);desenharFases()">✕</button></td></tr>`).join('');
+    <td><input class="campo" value="${esc(f.nome)}" ${on('input', function (ev, el) { cfgFases[(k)].nome=el.value; })}></td>
+    <td><input class="campo" type="number" min="0.5" step="0.5" value="${f.min}" ${on('input', function (ev, el) { cfgFases[(k)].min=+el.value; })} style="width:80px"></td>
+    <td><input class="campo" type="number" min="0" step="5" value="${f.totalMin}" ${on('input', function (ev, el) { cfgFases[(k)].totalMin=+el.value; })} style="width:90px"></td>
+    <td><button class="botao pq fantasma" ${on('click', function (ev, el) { cfgFases.splice((k),1);desenharFases(); })}>✕</button></td></tr>`).join('');
 }
 function desenharPartidos() {
   $('cPartidos').innerHTML = cfgPartidos.map(([s, c], k) => `<div style="display:flex;gap:6px;align-items:center">
-    <input type="color" value="${c}" oninput="cfgPartidos[${k}][1]=this.value">
-    <input class="campo" value="${esc(s)}" oninput="cfgPartidos[${k}][0]=this.value">
-    <button class="botao pq fantasma" onclick="cfgPartidos.splice(${k},1);desenharPartidos()">✕</button></div>`).join('');
+    <input type="color" value="${c}" ${on('input', function (ev, el) { cfgPartidos[(k)][1]=el.value; })}>
+    <input class="campo" value="${esc(s)}" ${on('input', function (ev, el) { cfgPartidos[(k)][0]=el.value; })}>
+    <button class="botao pq fantasma" ${on('click', function (ev, el) { cfgPartidos.splice((k),1);desenharPartidos(); })}>✕</button></div>`).join('');
 }
 async function salvarConfig() {
   await A('configSalvar', {
     casa: { nome: $('cNome').value, titulo: $('cTitulo').value, destaque: $('cDestaque').value, tema: $('cTema').value },
     cfg: { alerta: +$('cAlerta').value, aparte: +$('cAparte').value, ordem: +$('cOrdem').value, desconta: $('cDesconta').checked, corte: $('cCorte').checked,
-      som: $('cSom').checked, autoInscricao: $('cAuto').checked, exigePresenca: $('cExige').checked, presencaCelular: $('cPresCel').checked, transcricaoAutoPublicar: $('cTranscPub').checked },
+      som: $('cSom').checked, autoInscricao: $('cAuto').checked, exigePresenca: $('cExige').checked, presencaCelular: $('cPresCel').checked, transcricaoAutoPublicar: $('cTranscPub').checked,
+      quorumSimples: $('cQuorumSimples').value, empate: $('cEmpate').value },
     fases: cfgFases, partidos: Object.fromEntries(cfgPartidos)
   });
   PL.avisar('Configurações salvas.');
@@ -865,7 +877,7 @@ function zerar() {
 /* ---------------- plenário virtual ---------------- */
 let projetosParaVirtual = null;
 const SIT_V = { agendada: ['Agendada', ''], aberta: ['Votação aberta', 'sim'], apurando: ['Apurando…', 'ambar'], encerrada: ['Encerrada', ''], cancelada: ['Cancelada', 'nao'] };
-const RES_V = { aprovada: 'sim', rejeitada: 'nao', sem_quorum: 'ambar', destacado: 'interr' };
+const RES_V = { aprovada: 'sim', rejeitada: 'nao', sem_quorum: 'ambar', empate: 'ambar', destacado: 'interr' };
 const dt = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const valorLocal = ms => { const d = new Date(ms - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 async function alternarRemoto() {
@@ -911,7 +923,7 @@ function desenharVirtual() {
           <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><b>${esc(it.numero)}</b> <small class="suave">${esc(it.autor || '')} · ${PL.QUORUNS[it.quorum]}</small>
             <div style="font-size:13px">${esc(it.ementa)}</div></div>
             ${it.resultado ? `<span class="chip ${RES_V[it.resultado] || ''}">${it.resultado === 'destacado' ? 'Destacado' : PL.SITUACOES[it.resultado]}</span>` : ''}
-            ${v.status === 'agendada' ? `<button class="botao pq fantasma" onclick="A('virtualItem',{vid:'${v.id}',projetoId:'${it.projeto}',remover:true})">✕</button>` : ''}</div>
+            ${v.status === 'agendada' ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { A('virtualItem',{vid:`${v.id}`,projetoId:`${it.projeto}`,remover:true}); })}>✕</button>` : ''}</div>
           ${v.status !== 'agendada' ? `<div class="tnum" style="font-size:13px;margin-top:4px">Sim <b>${c.sim}</b> · Não <b>${c.nao}</b> · Abst. <b>${c.abst}</b> · votaram ${votos.length} de ${n}
             ${it.destaques.length ? ` · <span class="chip interr" style="font-size:10px">destaque: ${it.destaques.map(d => esc(parl(d).nome)).join(', ')}</span>` : ''}</div>` : ''}
           ${it.manifestacoes.length ? `<details style="font-size:13px;margin-top:4px"><summary class="suave" style="cursor:pointer">${it.manifestacoes.length} manifestação(ões)</summary>${it.manifestacoes.map(m => `<p style="margin:6px 0"><b>${esc(m.nome)}</b> <small class="suave">${dt(m.ts)}</small><br>${esc(m.texto)}</p>`).join('')}</details>` : ''}
@@ -920,11 +932,11 @@ function desenharVirtual() {
       ${v.status === 'agendada' ? `<div class="grupo" style="margin-top:10px">
           <select class="campo" id="vProj_${v.id}" style="flex:1;min-width:200px">${(projetosParaVirtual || []).filter(p => !usados.has(p.id)).map(p => `<option value="${p.id}">${esc(p.numero)} — ${esc(p.ementa.slice(0, 70))}</option>`).join('')}</select>
           <select class="campo" id="vQ_${v.id}" style="width:auto"><option value="simples">Maioria simples</option><option value="absoluta">Maioria absoluta</option><option value="dois_tercos">Dois terços</option></select>
-          <button class="botao pq" onclick="A('virtualItem',{vid:'${v.id}',projetoId:$('vProj_${v.id}').value,quorum:$('vQ_${v.id}').value})">Incluir</button></div>` : ''}
+          <button class="botao pq" ${on('click', function (ev, el) { A('virtualItem',{vid:`${v.id}`,projetoId:$(`vProj_${v.id}`).value,quorum:$(`vQ_${v.id}`).value}); })}>Incluir</button></div>` : ''}
       <div class="grupo" style="justify-content:flex-end;margin-top:10px">
-        ${['agendada', 'aberta'].includes(v.status) ? `<button class="botao pq fantasma" onclick="if(confirm('Cancelar esta sessão virtual? Os votos serão descartados.'))A('virtualCancelar',{vid:'${v.id}'})">Cancelar sessão</button>` : ''}
-        ${v.status === 'aberta' ? `<button class="botao pq perigo" onclick="if(confirm('Encerrar a votação agora, antes do prazo? Fica registrado na ata.'))A('virtualEncerrarAgora',{vid:'${v.id}'})">Encerrar agora</button>` : ''}
-        ${v.arquivo ? `<button class="botao pq principal" onclick="abrirAta('${v.arquivo}')">Ata PDF</button>` : ''}
+        ${['agendada', 'aberta'].includes(v.status) ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { if(confirm('Cancelar esta sessão virtual? Os votos serão descartados.'))A('virtualCancelar',{vid:`${v.id}`}); })}>Cancelar sessão</button>` : ''}
+        ${v.status === 'aberta' ? `<button class="botao pq perigo" ${on('click', function (ev, el) { if(confirm('Encerrar a votação agora, antes do prazo? Fica registrado na ata.'))A('virtualEncerrarAgora',{vid:`${v.id}`}); })}>Encerrar agora</button>` : ''}
+        ${v.arquivo ? `<button class="botao pq principal" ${on('click', function (ev, el) { abrirAta(`${v.arquivo}`); })}>Ata PDF</button>` : ''}
       </div></div>`;
   }).join('') : '<div class="cartao neutro"><p class="vazio" style="margin:0">Nenhuma sessão virtual ainda.</p></div>';
 }
@@ -964,11 +976,11 @@ function desenharProjetos() {
       <td class="num tnum">${p.beneficiados ? fmtNum(p.beneficiados) : '—'}</td>
       <td>${barraNota(p.relevancia)}</td>
       <td><span class="chip ${p.situacao === 'aprovada' ? 'sim' : p.situacao === 'rejeitada' ? 'nao' : p.situacao === 'em_pauta' ? 'ambar' : ''}">${SIT_PROJ[p.situacao] || p.situacao}</span></td>
-      <td style="white-space:nowrap;text-align:right"><button class="botao pq" onclick="editarProjeto('${p.id}')">Ficha</button>
-        <button class="botao pq" onclick="verAnalise('${p.id}')" title="Análise prévia: comissões, alertas jurídicos e resumo simples">🔎 Análise</button>
-        ${p.situacao !== 'proposta' ? `<button class="botao pq" onclick="gerirConsulta('${p.id}')" title="Texto, consulta pública e anexo">Texto e consulta</button>` : ''}
-        ${['em_tramitacao', 'proposta'].includes(p.situacao) && !naPauta.has(p.id) ? `<button class="botao pq principal" onclick="A('pautaIncluir',{id:'${p.id}'})">Pautar</button>` : ''}
-        ${!naPauta.has(p.id) ? `<button class="botao pq fantasma" onclick="if(confirm('Remover ${esc(p.numero)} do banco de projetos?'))A('projetoRemover',{id:'${p.id}'})">✕</button>` : ''}</td></tr>`).join('')
+      <td style="white-space:nowrap;text-align:right"><button class="botao pq" ${on('click', function (ev, el) { editarProjeto(`${p.id}`); })}>Ficha</button>
+        <button class="botao pq" ${on('click', function (ev, el) { verAnalise(`${p.id}`); })} title="Análise prévia: comissões, alertas jurídicos e resumo simples">🔎 Análise</button>
+        ${p.situacao !== 'proposta' ? `<button class="botao pq" ${on('click', function (ev, el) { gerirConsulta(`${p.id}`); })} title="Texto, consulta pública e anexo">Texto e consulta</button>` : ''}
+        ${['em_tramitacao', 'proposta'].includes(p.situacao) && !naPauta.has(p.id) ? `<button class="botao pq principal" ${on('click', function (ev, el) { A('pautaIncluir',{id:`${p.id}`}); })}>Pautar</button>` : ''}
+        ${!naPauta.has(p.id) ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { if(confirm(`Remover ${p.numero} do banco de projetos?`))A('projetoRemover',{id:`${p.id}`}); })}>✕</button>` : ''}</td></tr>`).join('')
     : '<tr><td class="vazio">Nenhum projeto encontrado.</td></tr>';
   const t = dadosProj.projetos, comFicha = t.filter(p => p.relevancia);
   $('projResumo').innerHTML = `<div class="numeros" style="margin:0">
@@ -1068,8 +1080,8 @@ function desenharSessaoAtual() {
       <div><b>${S.ocorrencias.length}</b>ocorrências</div>
     </div>
     <div class="grupo" style="justify-content:flex-end">
-      <button class="botao" onclick="abrirAta('atual')">Prévia da ata (PDF)</button>
-      <button class="botao principal" onclick="encerrarSessao()">Encerrar e arquivar sessão…</button>
+      <button class="botao" ${on('click', function (ev, el) { abrirAta('atual'); })}>Prévia da ata (PDF)</button>
+      <button class="botao principal" ${on('click', function (ev, el) { encerrarSessao(); })}>Encerrar e arquivar sessão…</button>
     </div>`;
 }
 async function carregarSessoes() {
@@ -1081,9 +1093,9 @@ async function carregarSessoes() {
       sessoesArquivadas.map(s => `<tr><td class="tnum">${new Date(s.inicio).toLocaleDateString('pt-BR')}<br><small class="suave">${hora(s.inicio)}–${hora(s.fim)}</small></td>
         <td><b>${esc(s.titulo)}</b></td><td class="tnum">${dur(s)}</td><td class="num">${s.presentes}/${s.membros}</td>
         <td class="num">${s.falas}</td><td class="num">${s.votacoes}</td><td class="num">${s.gravacoes}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="botao pq principal" onclick="abrirAta('${s.id}')">Ata PDF</button>
-          <button class="botao pq" onclick="verSessao('${s.id}')">Detalhes</button>
-          <button class="botao pq fantasma" onclick="excluirSessao('${s.id}')">✕</button></td></tr>`).join('')
+        <td style="text-align:right;white-space:nowrap"><button class="botao pq principal" ${on('click', function (ev, el) { abrirAta(`${s.id}`); })}>Ata PDF</button>
+          <button class="botao pq" ${on('click', function (ev, el) { verSessao(`${s.id}`); })}>Detalhes</button>
+          <button class="botao pq fantasma" ${on('click', function (ev, el) { excluirSessao(`${s.id}`); })}>✕</button></td></tr>`).join('')
     : '<tr><td class="vazio">Nenhuma sessão arquivada. Use “Encerrar e arquivar sessão” ao fim de cada sessão.</td></tr>';
 }
 async function abrirAta(id) {
@@ -1153,8 +1165,8 @@ const TRANSC_STATUS = { pendente: ['ambar', 'Na fila para transcrever'], process
 function transcricaoHtml(g) {
   const t = g.transcricao, ligada = PL.estado?.transcricaoMotor && PL.estado.transcricaoMotor !== 'desligada';
   if (!t) return `<div class="transc"><span class="suave">${ligada ? 'Sem transcrição.' : 'Transcrição automática desligada.'}</span>
-    <span style="flex:1"></span>${ligada ? `<button class="botao pq fantasma" onclick="A('transcricaoRefazer',{id:'${g.id}'})">Transcrever</button>` : ''}
-    <button class="botao pq fantasma" onclick="editarTranscricao('${g.id}')">Digitar texto</button></div>`;
+    <span style="flex:1"></span>${ligada ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { A('transcricaoRefazer',{id:`${g.id}`}); })}>Transcrever</button>` : ''}
+    <button class="botao pq fantasma" ${on('click', function (ev, el) { editarTranscricao(`${g.id}`); })}>Digitar texto</button></div>`;
   const [cor, rot] = TRANSC_STATUS[t.status] || ['', t.status];
   const palavras = t.palavras ?? (t.texto || '').split(/\s+/).filter(Boolean).length;
   const pronta = t.status === 'pronta';
@@ -1163,9 +1175,9 @@ function transcricaoHtml(g) {
       <span class="chip ${t.publicada ? 'sim' : ''}">${t.publicada ? 'Pública' : 'Não publicada'}</span>` : ''}
     ${t.status === 'erro' ? `<span class="suave" title="${esc(t.erro || '')}">${esc((t.erro || '').slice(0, 80))}</span>` : ''}
     <span style="flex:1"></span>
-    ${t.status !== 'processando' && t.status !== 'pendente' ? `<button class="botao pq ${pronta ? '' : 'fantasma'}" onclick="editarTranscricao('${g.id}')">${pronta ? 'Ler e revisar' : 'Digitar texto'}</button>` : ''}
-    ${pronta ? `<button class="botao pq fantasma" onclick="A('transcricaoSalvar',{id:'${g.id}',publicada:${!t.publicada}})">${t.publicada ? 'Despublicar' : 'Publicar'}</button>` : ''}
-    ${ligada && (t.status === 'erro' || pronta) ? `<button class="botao pq fantasma" title="Transcrever de novo a partir do áudio" onclick="if(confirm('Transcrever de novo? O texto atual, inclusive correções, será substituído.'))A('transcricaoRefazer',{id:'${g.id}'})">Refazer</button>` : ''}
+    ${t.status !== 'processando' && t.status !== 'pendente' ? `<button class="botao pq ${pronta ? '' : 'fantasma'}" ${on('click', function (ev, el) { editarTranscricao(`${g.id}`); })}>${pronta ? 'Ler e revisar' : 'Digitar texto'}</button>` : ''}
+    ${pronta ? `<button class="botao pq fantasma" ${on('click', function (ev, el) { A('transcricaoSalvar',{id:`${g.id}`,publicada:(!t.publicada)}); })}>${t.publicada ? 'Despublicar' : 'Publicar'}</button>` : ''}
+    ${ligada && (t.status === 'erro' || pronta) ? `<button class="botao pq fantasma" title="Transcrever de novo a partir do áudio" ${on('click', function (ev, el) { if(confirm('Transcrever de novo? O texto atual, inclusive correções, será substituído.'))A('transcricaoRefazer',{id:`${g.id}`}); })}>Refazer</button>` : ''}
   </div>`;
 }
 async function editarTranscricao(id) {

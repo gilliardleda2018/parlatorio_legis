@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Rascunho da ata por item da pauta, a partir das transcrições, das falas registradas e das votações.
 
 Com IA: um parágrafo por item (pontos discutidos, posições, encaminhamentos, resultado).
@@ -14,7 +15,7 @@ SISTEMA = ("Você redige atas de sessões de Câmara Municipal no Brasil. Escrev
            "essencial do que defendeu, encaminhamentos e, se houver, o resultado da votação. Sem títulos, sem "
            "listas, sem comentários sobre o texto.")
 
-VOTOS = {"aprovada": "aprovada", "rejeitada": "rejeitada", "sem_quorum": "sem quórum", "adiada": "adiada",
+VOTOS = {"aprovada": "aprovada", "rejeitada": "rejeitada", "sem_quorum": "sem quórum", "empate": "empatada", "adiada": "adiada",
          "retirada": "retirada", "destacado": "destacada para o plenário"}
 
 

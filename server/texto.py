@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Semelhança entre textos em português, sem bibliotecas externas.
 
 Normaliza (minúsculas, sem acento), descarta palavras vazias, reduz cada

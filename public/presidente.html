@@ -133,11 +133,12 @@
   .cores button.on { border-color: var(--texto) }
   .fases-cfg td { padding: 4px }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 
 <div id="login" class="tela-login oculto">
-  <form class="cartao" onsubmit="event.preventDefault(); entrar()">
+  <form class="cartao" data-on-submit="UI:presidente_1">
     <div class="selo-legis" style="width:min(200px,65%);margin:0 auto 4px"><img class="legis-auto" src="/marca/legis-claro.webp" alt="LEGIS — Sistema de Gestão Parlamentar"></div>
     <img data-logo src="/marca/legis-icone.png" alt="">
     <h1 style="font-size:22px">Painel do Presidente</h1>
@@ -166,8 +167,8 @@
       <button class="item" id="btSom" title="Som de aviso neste computador"></button>
       <a class="item" href="/transparencia?interno=1" target="estatisticas">Estatísticas ↗</a>
       <a class="item" href="/telao" target="telao">Telão ↗</a>
-      <button class="item" onclick="PL.exigirTrocaPin('presidente', true)" title="Trocar o PIN do painel">🔑 Trocar PIN</button>
-      <button class="item" onclick="PL.sair('presidente').then(() => location.reload())">Sair</button>
+      <button class="item" data-on-click="UI:presidente_2" title="Trocar o PIN do painel">🔑 Trocar PIN</button>
+      <button class="item" data-on-click="UI:presidente_3">Sair</button>
     </div>
   </nav>
 
@@ -201,7 +202,7 @@
             <div class="coluna" style="gap:10px">
               <select class="campo" id="gravDispositivo" aria-label="Entrada de áudio"><option value="">Entrada padrão do sistema</option></select>
               <div class="barra" id="gravNivel" title="Nível do áudio"><i style="width:0%"></i></div>
-              <button class="botao" id="gravBotao" onclick="gravAlternar()">● Gravar falas neste computador</button>
+              <button class="botao" id="gravBotao" data-on-click="UI:presidente_4">● Gravar falas neste computador</button>
               <small class="suave" id="gravAjuda">Ligue a saída da mesa de som na entrada de áudio deste computador. Cada fala vira um arquivo nos Relatórios.</small>
             </div>
           </div>
@@ -210,33 +211,33 @@
             <div class="coluna" style="gap:10px">
               <select class="campo" id="trCamera" aria-label="Câmera para o YouTube"><option value="">Sem câmera: tela automática (orador, foto e cronômetro)</option></select>
               <video id="trPrevia" class="oculto" muted playsinline autoplay style="width:100%;border-radius:10px;background:#000;aspect-ratio:16/9"></video>
-              <button class="botao" id="trBotao" onclick="trAlternar()">📡 Transmitir a sessão ao vivo</button>
+              <button class="botao" id="trBotao" data-on-click="UI:presidente_5">📡 Transmitir a sessão ao vivo</button>
               <small class="suave" id="trAjuda">Usa a mesma entrada de áudio da gravação e envia para o servidor de rádio configurado em Configurações → Transmissão ao vivo.</small>
               <small class="suave" id="trYoutube"></small>
             </div>
           </div>
           <div class="cartao neutro" id="cartaoRegimentoPergunta">
             <h2>Pergunte ao Regimento</h2>
-            <form class="grupo" onsubmit="event.preventDefault(); perguntarRegimento('rgPergunta','rgResposta')">
+            <form class="grupo" data-on-submit="UI:presidente_6">
               <input class="campo" id="rgPergunta" placeholder="Ex.: qual o quórum para derrubar um veto?" style="flex:1;min-width:180px" maxlength="400">
               <button class="botao pq principal">Perguntar</button></form>
             <div id="rgResposta" class="detalhe" style="margin-top:8px"></div>
           </div>
           <div class="cartao neutro" id="cartaoPerguntas">
             <h2>Perguntas do público<span class="esp"></span><span id="pqEstado"></span></h2>
-            <label class="linha">Receber perguntas do público agora<input type="checkbox" id="pqAbertas" onchange="A('perguntasAbrir',{abertas:this.checked})"></label>
+            <label class="linha">Receber perguntas do público agora<input type="checkbox" id="pqAbertas" data-on-change="UI:presidente_7"></label>
             <small class="suave">As pessoas enviam em <a href="/participe#ao-vivo" target="_blank" rel="noopener">/participe</a>; nada aparece ao público nem no telão antes da sua aprovação.</small>
             <div id="pqLista" style="margin-top:8px"></div>
           </div>
           <div class="cartao neutro" id="cartaoPautaCidada">
             <h2>Opinião do cidadão na pauta<span class="esp"></span><span id="pcEstado"></span></h2>
-            <label class="linha">Mostrar o placar do item em discussão no telão<input type="checkbox" id="pcTelao" onchange="A('placarTelao',{mostrar:this.checked})"></label>
+            <label class="linha">Mostrar o placar do item em discussão no telão<input type="checkbox" id="pcTelao" data-on-change="UI:presidente_8"></label>
             <small class="suave">Enviadas em <a href="/participe#pauta-cidada" target="_blank" rel="noopener">/participe</a>; só as aprovadas aparecem ao público e contam no placar do telão. O e-mail só aparece aqui.</small>
             <div id="pcLista" style="margin-top:8px"></div>
           </div>
           <div class="cartao neutro" id="cartaoTribunaLivre">
             <h2>Tribuna Livre<span class="esp"></span><span id="tlEstado"></span></h2>
-            <label class="linha">Receber inscrições online<input type="checkbox" id="tlAbertas" onchange="A('tribunaAbrir',{abertas:this.checked})"></label>
+            <label class="linha">Receber inscrições online<input type="checkbox" id="tlAbertas" data-on-change="UI:presidente_9"></label>
             <small class="suave">Aprove e ordene quem usa a palavra; a lista pública (<a href="/participe#tribuna-livre" target="_blank" rel="noopener">/participe</a>) mostra só os aprovados, sem contato.</small>
             <div id="tlLista" style="margin-top:8px"></div>
           </div>
@@ -257,7 +258,7 @@
     <section class="aba" id="aba-pauta">
       <div class="grade2">
         <div class="cartao neutro">
-          <h2>Pauta da sessão<span class="esp"></span><button class="botao pq" onclick="escolherDoBanco()">+ Do banco de projetos</button><button class="botao pq" onclick="editarMateria()">+ Matéria nova</button></h2>
+          <h2>Pauta da sessão<span class="esp"></span><button class="botao pq" data-on-click="UI:presidente_10">+ Do banco de projetos</button><button class="botao pq" data-on-click="UI:presidente_11">+ Matéria nova</button></h2>
           <ul class="lista" id="pauta"></ul>
         </div>
         <div class="coluna">
@@ -278,9 +279,9 @@
             <label class="rot">Servidor Jitsi<input class="campo" id="remServidor" placeholder="https://meet.jit.si"></label>
             <small class="suave">O meet.jit.si público exige login do moderador. Para uso oficial, prefira um Jitsi próprio da câmara (ex.: https://meet.suacamara.leg.br).</small>
             <div class="grupo" style="margin-top:10px">
-              <button class="botao" id="remAlternar" onclick="alternarRemoto()"></button>
-              <button class="botao fantasma" onclick="A('remotoNovaSala')" title="Gera um novo endereço de sala">Nova sala</button>
-              <button class="botao azul" id="remVideoBt" onclick="abrirVideo()">Abrir vídeo aqui</button>
+              <button class="botao" id="remAlternar" data-on-click="UI:presidente_12"></button>
+              <button class="botao fantasma" data-on-click="UI:presidente_13" title="Gera um novo endereço de sala">Nova sala</button>
+              <button class="botao azul" id="remVideoBt" data-on-click="UI:presidente_14">Abrir vídeo aqui</button>
             </div>
             <div id="remPresentes" style="margin-top:12px"></div>
             <div id="remVideo" class="oculto" style="height:420px;margin-top:12px;border-radius:12px;overflow:hidden;background:#000"></div>
@@ -293,7 +294,7 @@
               <label class="rot">Abertura<input class="campo" type="datetime-local" id="vInicio"></label>
               <label class="rot">Encerramento<input class="campo" type="datetime-local" id="vFim"></label>
             </div>
-            <div class="grupo" style="justify-content:flex-end;margin-top:10px"><button class="botao principal" onclick="criarVirtual()">Criar sessão virtual</button></div>
+            <div class="grupo" style="justify-content:flex-end;margin-top:10px"><button class="botao principal" data-on-click="UI:presidente_15">Criar sessão virtual</button></div>
           </div>
         </div>
         <div class="coluna" id="listaVirtuais"></div>
@@ -304,7 +305,7 @@
     <section class="aba" id="aba-projetos">
       <div class="grade-projetos">
         <div class="cartao neutro">
-          <h2>Banco de projetos por relevância social<span class="esp"></span><button class="botao pq principal" onclick="editarProjeto()">+ Projeto</button></h2>
+          <h2>Banco de projetos por relevância social<span class="esp"></span><button class="botao pq principal" data-on-click="UI:presidente_16">+ Projeto</button></h2>
           <div class="grupo" style="margin-bottom:12px">
             <input class="campo" id="pBusca" placeholder="Buscar número, ementa ou autor…" style="flex:1;min-width:200px">
             <select class="campo" id="pArea" style="width:auto"><option value="">Todas as áreas</option></select>
@@ -325,7 +326,7 @@
             <label class="linha">Peso: grupos vulneráveis<input class="campo" type="number" min="0" id="rVuln" style="width:80px"></label>
             <label class="linha">Peso: urgência<input class="campo" type="number" min="0" id="rUrg" style="width:80px"></label>
             <small class="suave">Beneficiados contam em escala logarítmica em relação à população (1.000 pessoas num município de 100 mil já pesam 60%).</small>
-            <div class="grupo" style="justify-content:flex-end;margin-top:10px"><button class="botao principal" onclick="salvarRelevancia()">Salvar critérios</button></div>
+            <div class="grupo" style="justify-content:flex-end;margin-top:10px"><button class="botao principal" data-on-click="UI:presidente_17">Salvar critérios</button></div>
           </div>
           <div class="cartao neutro"><h2>Resumo</h2><div id="projResumo"></div></div>
         </div>
@@ -333,13 +334,13 @@
       <div class="cartao neutro" id="cartaoIdeias" style="margin-top:16px">
         <h2>Ideias legislativas do cidadão<span class="esp"></span><span class="chip" id="idMetaChip"></span></h2>
         <p class="detalhe" style="margin-top:0">Propostas enviadas em <a href="/participe#ideias" target="_blank" rel="noopener">/participe</a>. As que atingem a meta de apoios no prazo vêm para a análise da Mesa: responda dizendo o encaminhamento (virou projeto, arquivada…).</p>
-        <label class="linha">Meta de apoios (0 = automática, 0,3% da população)<input class="campo" type="number" min="0" id="idMeta" style="width:110px"><button class="botao pq" onclick="A('ideiaMeta',{meta:+$('idMeta').value}).then(carregarIdeias)">Salvar</button></label>
+        <label class="linha">Meta de apoios (0 = automática, 0,3% da população)<input class="campo" type="number" min="0" id="idMeta" style="width:110px"><button class="botao pq" data-on-click="UI:presidente_18">Salvar</button></label>
         <div id="idLista"></div>
       </div>
       <div class="cartao neutro" id="cartaoNormasMunicipais" style="margin-top:16px">
         <h2>Normas municipais (links automáticos e LexML)</h2>
         <p class="detalhe" style="margin-top:0">Leis, decretos e resoluções do município. Quando um projeto ou ata cita uma norma cadastrada, a citação vira link para <a href="/normas" target="_blank" rel="noopener">/normas</a>; as federais apontam para o LexML. <span id="nmLocal"></span></p>
-        <form class="grupo" onsubmit="event.preventDefault(); PresCidadao.salvarNorma(this)">
+        <form class="grupo" data-on-submit="UI:presidente_19">
           <select class="campo" name="tipo" id="nmTipo" style="width:auto" aria-label="Tipo"></select>
           <input class="campo" name="numero" placeholder="Número" style="width:100px" aria-label="Número">
           <input class="campo" name="data" placeholder="Data (AAAA-MM-DD ou ano)" style="width:170px" required aria-label="Data">
@@ -347,7 +348,7 @@
           <input class="campo" name="link" placeholder="Link do texto oficial (opcional)" style="flex:1;min-width:160px" aria-label="Link">
           <button class="botao pq principal">Salvar</button></form>
         <details style="margin-top:8px"><summary class="botao pq" style="display:inline-flex;cursor:pointer">Importar CSV</summary>
-          <form style="display:grid;gap:6px;margin-top:6px" onsubmit="event.preventDefault(); PresCidadao.importar(this)">
+          <form style="display:grid;gap:6px;margin-top:6px" data-on-submit="UI:presidente_20">
             <small class="suave">Cabeçalho: <code>tipo;numero;data;ementa;link</code> (vírgula também serve). Tipos: lei, lei complementar, decreto, decreto legislativo, resolução, lei orgânica.</small>
             <input type="file" accept=".csv,text/csv" aria-label="Arquivo CSV">
             <textarea class="campo" rows="4" placeholder="tipo;numero;data;ementa;link&#10;lei;1234;2020-03-10;Institui o programa…;" aria-label="CSV"></textarea>
@@ -362,15 +363,15 @@
         <div class="cartao"><h2>Presença e quórum</h2><div id="quorumGrande"></div></div>
         <div class="cartao neutro">
           <h2>Parlamentares<span class="esp"></span>
-            <button class="botao pq" onclick="todosPresentes(true)">Marcar todos presentes</button>
-            <button class="botao pq" onclick="todosPresentes(false)">Limpar presença</button>
-            <button class="botao pq" onclick="verPinsIniciais()">PINs iniciais</button>
-            <button class="botao pq principal" onclick="editarParl()">+ Parlamentar</button></h2>
+            <button class="botao pq" data-on-click="UI:presidente_21">Marcar todos presentes</button>
+            <button class="botao pq" data-on-click="UI:presidente_22">Limpar presença</button>
+            <button class="botao pq" data-on-click="UI:presidente_23">PINs iniciais</button>
+            <button class="botao pq principal" data-on-click="UI:presidente_24">+ Parlamentar</button></h2>
           <div class="grupo" style="align-items:center;margin-bottom:10px">
             <span class="detalhe">Bloco por partido:</span>
             <select class="campo" id="bpPartido" style="width:auto"></select>
             <select class="campo" id="bpBloco" style="width:auto"><option value="situacao">Situação</option><option value="oposicao">Oposição</option><option value="independente">Independente</option><option value="">Sem bloco</option></select>
-            <button class="botao pq" onclick="A('blocoPorPartido',{partido:$('bpPartido').value,bloco:$('bpBloco').value})">Aplicar ao partido</button>
+            <button class="botao pq" data-on-click="UI:presidente_25">Aplicar ao partido</button>
             <small class="suave" id="bpAjuda">A sugestão ao lado de cada nome vem de como a pessoa votou nas sessões encerradas.</small>
           </div>
           <table class="tab"><thead><tr><th></th><th>Nome</th><th>Partido</th><th>Bloco</th><th>Canal</th><th>Microfone</th><th>Presença</th><th>Chegada</th><th></th></tr></thead><tbody id="tabParls"></tbody></table>
@@ -381,9 +382,9 @@
     <!-- ===== RELATÓRIOS ===== -->
     <section class="aba" id="aba-relatorios">
       <div class="grupo" style="margin-bottom:16px">
-        <button class="botao" onclick="csvTempos()">Exportar ata de tempos (CSV)</button>
-        <button class="botao" onclick="csvVotacoes()">Exportar votações (CSV)</button>
-        <button class="botao fantasma" onclick="print()">Imprimir</button>
+        <button class="botao" data-on-click="UI:presidente_26">Exportar ata de tempos (CSV)</button>
+        <button class="botao" data-on-click="UI:presidente_27">Exportar votações (CSV)</button>
+        <button class="botao fantasma" data-on-click="UI:presidente_28">Imprimir</button>
       </div>
       <div class="grade2">
         <div class="cartao neutro"><h2>Tempo de fala por partido</h2><div class="barras" id="porPartido"></div></div>
@@ -392,10 +393,10 @@
       <div class="cartao neutro" style="margin-top:16px"><h2>Pronunciamentos</h2><table class="tab" id="pronunciamentos"></table></div>
       <div class="grade2" style="margin-top:16px">
         <div class="cartao neutro"><h2>Gravações das falas</h2><div id="gravacoes"></div></div>
-        <div class="cartao neutro"><h2>Ocorrências (cortes e congelamentos)<span class="esp"></span><button class="botao pq" onclick="csvOcorrencias()">CSV</button></h2><table class="tab" id="ocorrencias"></table></div>
+        <div class="cartao neutro"><h2>Ocorrências (cortes e congelamentos)<span class="esp"></span><button class="botao pq" data-on-click="UI:presidente_29">CSV</button></h2><table class="tab" id="ocorrencias"></table></div>
       </div>
       <div class="cartao" style="margin-top:16px" id="cartaoResumo">
-        <h2>Rascunho da ata por item da pauta<span class="esp"></span><select class="campo" id="rsSessao" style="width:auto" onchange="carregarResumo()"></select></h2>
+        <h2>Rascunho da ata por item da pauta<span class="esp"></span><select class="campo" id="rsSessao" style="width:auto" data-on-change="UI:presidente_30"></select></h2>
         <div id="rsCorpo"></div>
       </div>
       <div class="cartao neutro" style="margin-top:16px">
@@ -404,7 +405,7 @@
         <div style="display:grid;grid-template-columns:3fr 1fr auto;gap:10px;align-items:end">
           <label class="rot">Link do vídeo<input class="campo" id="vdUrl" placeholder="https://www.youtube.com/watch?v=..."></label>
           <label class="rot">Começou às<input class="campo" id="vdHora" type="time" step="1"></label>
-          <button class="botao principal" onclick="salvarVideo()">Salvar</button>
+          <button class="botao principal" data-on-click="UI:presidente_31">Salvar</button>
         </div>
         <div id="vdLink" class="detalhe" style="margin-top:8px"></div>
       </div>
@@ -415,7 +416,7 @@
       <div class="coluna">
         <div class="cartao" id="sessaoAtual"></div>
         <div class="cartao neutro">
-          <h2>Sessões anteriores<span class="esp"></span><button class="botao pq" onclick="carregarSessoes()">Atualizar</button></h2>
+          <h2>Sessões anteriores<span class="esp"></span><button class="botao pq" data-on-click="UI:presidente_32">Atualizar</button></h2>
           <table class="tab" id="tabSessoes"></table>
         </div>
       </div>
@@ -439,7 +440,7 @@
                 <div style="display:flex;gap:10px;align-items:center">
                   <img data-logo style="width:56px;height:56px;object-fit:contain;background:#fff;border-radius:10px;padding:4px" alt="">
                   <input type="file" accept="image/png,image/jpeg,image/webp" id="cLogo">
-                  <button class="botao pq" onclick="logoAggilli()">Usar logo Aggilli</button>
+                  <button class="botao pq" data-on-click="UI:presidente_33">Usar logo Aggilli</button>
                 </div>
               </div>
             </div>
@@ -456,19 +457,21 @@
             <label class="linha">Exigir presença para pedir a palavra e votar<input type="checkbox" id="cExige"></label>
             <label class="linha">Permitir registro de presença pelo celular<input type="checkbox" id="cPresCel"></label>
             <label class="linha">Publicar transcrições automáticas sem revisão<input type="checkbox" id="cTranscPub"></label>
+            <label class="linha">Quórum da maioria simples (conforme o Regimento)<select id="cQuorumSimples"><option value="votos">pelos votos dados</option><option value="presenca">pela presença registrada</option></select></label>
+            <label class="linha">Empate na maioria simples<select id="cEmpate"><option value="rejeita">rejeita a matéria</option><option value="presidente">Presidente desempata</option></select></label>
           </div>
         </div>
         <div class="coluna">
           <div class="cartao neutro">
-            <h2>Fases e tempos<span class="esp"></span><button class="botao pq" onclick="cfgFases.push({nome:'Nova fase',min:5,totalMin:0});desenharFases()">+ Fase</button></h2>
+            <h2>Fases e tempos<span class="esp"></span><button class="botao pq" data-on-click="UI:presidente_34">+ Fase</button></h2>
             <table class="tab fases-cfg"><thead><tr><th>Fase</th><th>Min/orador</th><th>Total (min, 0 = livre)</th><th></th></tr></thead><tbody id="cFases"></tbody></table>
           </div>
           <div class="cartao neutro">
-            <h2>Cores dos partidos<span class="esp"></span><button class="botao pq" onclick="cfgPartidos.push(['NOVO PARTIDO','#5b6b86']);desenharPartidos()">+ Partido</button></h2>
+            <h2>Cores dos partidos<span class="esp"></span><button class="botao pq" data-on-click="UI:presidente_35">+ Partido</button></h2>
             <div id="cPartidos" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px"></div>
           </div>
           <div class="cartao neutro" id="cartaoBackup">
-            <h2>Backup<span class="esp"></span><button class="botao pq" id="bkBotao" onclick="A('backupAgora')">Fazer backup agora</button></h2>
+            <h2>Backup<span class="esp"></span><button class="botao pq" id="bkBotao" data-on-click="UI:presidente_36">Fazer backup agora</button></h2>
             <div id="bkEstado" class="detalhe"></div>
             <small class="suave">Cópia automática diária do banco (sessões, votos, projetos, imagens) e das gravações. Para enviar também ao Nextcloud, configure no servidor as variáveis NEXTCLOUD_URL, NEXTCLOUD_USUARIO, NEXTCLOUD_SENHA e NEXTCLOUD_PASTA (veja o README).</small>
           </div>
@@ -476,7 +479,7 @@
             <h2>Rádio da Câmara<span class="esp"></span><span id="rdEstado"></span></h2>
             <p class="detalhe" style="margin-top:0">A rádio toca a programação abaixo o tempo todo e entra automaticamente com a sessão quando você clica em “Transmitir a sessão ao vivo”. Endereço para ouvir: <a href="/radio.mp3" target="_blank" rel="noopener">/radio.mp3</a> (o mesmo do site).</p>
             <div class="grupo" style="align-items:center;margin-bottom:10px">
-              <label class="botao principal" style="cursor:pointer">Enviar vinhetas ou músicas<input type="file" accept=".mp3,.ogg,.m4a,.wav,.flac,audio/*" multiple hidden onchange="enviarProgramacao(this.files)"></label>
+              <label class="botao principal" style="cursor:pointer">Enviar vinhetas ou músicas<input type="file" accept=".mp3,.ogg,.m4a,.wav,.flac,audio/*" multiple hidden data-on-change="UI:presidente_37"></label>
               <small class="suave">MP3, OGG, M4A, WAV ou FLAC, até 80 MB cada. Use só áudios que a Câmara tem direito de tocar.</small>
             </div>
             <div id="rdLista"></div>
@@ -485,7 +488,7 @@
             <h2>Transmissão ao vivo (rádio)<span class="esp"></span><span id="trCfgEstado"></span></h2>
             <p class="detalhe" style="margin-top:0">Envia o áudio da sessão para um servidor de rádio Icecast ou AzuraCast. No AzuraCast, ative “Streamers/DJs” na estação, crie uma conta de DJ para a câmara e use aqui o usuário e a senha dela (porta 8005, montagem /).</p>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
-              <label class="rot">Tipo de servidor<select class="campo" id="trPreset" onchange="trPreset()"><option value="local">A rádio puxa do Parlatório (AzuraCast na mesma rede)</option><option value="azuracast">AzuraCast (Streamer/DJ)</option><option value="icecast">Icecast</option></select></label>
+              <label class="rot">Tipo de servidor<select class="campo" id="trPreset" data-on-change="UI:presidente_38"><option value="local">A rádio puxa do Parlatório (AzuraCast na mesma rede)</option><option value="azuracast">AzuraCast (Streamer/DJ)</option><option value="icecast">Icecast</option></select></label>
               <small class="suave oculto" id="trLocalAjuda" style="grid-column:1/-1"></small>
               <label class="rot trDestino">Endereço do servidor<input class="campo" id="trHost" placeholder="radio.suacamara.leg.br"></label>
               <label class="rot trDestino">Porta<input class="campo" id="trPorta" type="number" min="1" max="65535"></label>
@@ -498,7 +501,7 @@
             <label class="rot" style="margin-top:10px">Endereço público para ouvir (aparece na tela inicial e na transparência enquanto estiver no ar)
               <input class="campo" id="trPublico" placeholder="https://radio.suacamara.leg.br/listen/camara/radio.mp3"></label>
             <label class="linha trDestino" style="margin-top:6px">Conexão segura (TLS) com o servidor de rádio<input type="checkbox" id="trTls"></label>
-            <div class="grupo" style="justify-content:flex-end;margin-top:12px"><button class="botao principal" onclick="trSalvar()">Salvar transmissão</button></div>
+            <div class="grupo" style="justify-content:flex-end;margin-top:12px"><button class="botao principal" data-on-click="UI:presidente_39">Salvar transmissão</button></div>
           </div>
           <div class="cartao" id="cartaoYoutube">
             <h2>YouTube ao vivo<span class="esp"></span><span id="ytCfgEstado"></span></h2>
@@ -512,7 +515,7 @@
             <label class="rot" style="margin-top:10px">Link público do canal ao vivo (aparece nas páginas públicas enquanto estiver no ar)
               <input class="campo" id="ytLink" placeholder="https://www.youtube.com/@suacamara/live"></label>
             <label class="linha" style="margin-top:6px">Transmitir também no YouTube ao clicar em 📡 Transmitir<input type="checkbox" id="ytLigado" checked></label>
-            <div class="grupo" style="justify-content:flex-end;margin-top:12px"><button class="botao fantasma" id="ytRemover" onclick="ytRemoverChave()">Remover chave</button><button class="botao principal" onclick="ytSalvar()">Salvar YouTube</button></div>
+            <div class="grupo" style="justify-content:flex-end;margin-top:12px"><button class="botao fantasma" id="ytRemover" data-on-click="UI:presidente_40">Remover chave</button><button class="botao principal" data-on-click="UI:presidente_41">Salvar YouTube</button></div>
           </div>
           <div class="cartao" id="cartaoNormas">
             <h2>Regimento Interno e Lei Orgânica<span class="esp"></span><span id="nmEstado"></span></h2>
@@ -522,36 +525,36 @@
               <label class="rot">Arquivo PDF ou .txt<input class="campo" id="nmArquivo" type="file" accept="application/pdf,text/plain,.txt,.md"></label>
             </div>
             <label class="rot" style="margin-top:8px">ou cole o texto<textarea class="campo" id="nmTexto" rows="4" placeholder="Art. 1º …"></textarea></label>
-            <div class="grupo" style="justify-content:flex-end;margin-top:10px"><button class="botao principal" onclick="salvarNorma()">Cadastrar norma</button></div>
+            <div class="grupo" style="justify-content:flex-end;margin-top:10px"><button class="botao principal" data-on-click="UI:presidente_42">Cadastrar norma</button></div>
             <div id="nmLista"></div>
           </div>
           <div class="cartao" id="cartaoRodape">
             <h2>Rodapé das páginas públicas</h2>
             <p class="detalhe" style="margin-top:0">Aparece na tela inicial, na transparência e nos perfis. Só os campos preenchidos são exibidos. Instagram aceita @usuário ou o endereço.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div><b style="font-size:14px">Câmara</b><label class="rot" style="margin-top:6px">Endereço<input class="campo" id="rc_endereco"></label><label class="rot" style="margin-top:6px">Telefone<input class="campo" id="rc_telefone"></label><label class="rot" style="margin-top:6px">WhatsApp<input class="campo" id="rc_whatsapp"></label><label class="rot" style="margin-top:6px">E-mail<input class="campo" id="rc_email"></label><label class="rot" style="margin-top:6px">Site<input class="campo" id="rc_site"></label><label class="rot" style="margin-top:6px">Instagram<input class="campo" id="rc_instagram"></label><label class="rot" style="margin-top:6px">Facebook<input class="campo" id="rc_facebook"></label><label class="rot" style="margin-top:6px">YouTube<input class="campo" id="rc_youtube"></label><label class="rot" style="margin-top:6px">LinkedIn<input class="campo" id="rc_linkedin"></label></div><div><b style="font-size:14px">Desenvolvido por (Aggilli Intelligence)</b><label class="rot" style="margin-top:6px">Endereço<input class="campo" id="ra_endereco"></label><label class="rot" style="margin-top:6px">Telefone<input class="campo" id="ra_telefone"></label><label class="rot" style="margin-top:6px">WhatsApp<input class="campo" id="ra_whatsapp"></label><label class="rot" style="margin-top:6px">E-mail<input class="campo" id="ra_email"></label><label class="rot" style="margin-top:6px">Site<input class="campo" id="ra_site"></label><label class="rot" style="margin-top:6px">Instagram<input class="campo" id="ra_instagram"></label><label class="rot" style="margin-top:6px">Facebook<input class="campo" id="ra_facebook"></label><label class="rot" style="margin-top:6px">YouTube<input class="campo" id="ra_youtube"></label><label class="rot" style="margin-top:6px">LinkedIn<input class="campo" id="ra_linkedin"></label></div></div>
-            <div class="grupo" style="justify-content:flex-end;margin-top:12px"><button class="botao principal" onclick="salvarRodape()">Salvar rodapé</button></div>
+            <div class="grupo" style="justify-content:flex-end;margin-top:12px"><button class="botao principal" data-on-click="UI:presidente_43">Salvar rodapé</button></div>
           </div>
           <div class="cartao" id="cartaoSapl">
             <h2>Integração com o SAPL<span class="esp"></span><span id="saplCasa"></span></h2>
             <p class="detalhe" style="margin-top:0">Importa do SAPL da sua câmara (Interlegis) os parlamentares, as matérias em tramitação e a pauta das sessões. Somente leitura: nada é alterado no SAPL.</p>
             <div class="grupo" style="align-items:center">
               <input class="campo" id="sUrl" placeholder="https://sapl.suacidade.uf.leg.br" style="flex:1;min-width:220px">
-              <button class="botao pq" onclick="salvarSapl()">Salvar e testar</button>
+              <button class="botao pq" data-on-click="UI:presidente_44">Salvar e testar</button>
             </div>
             <div id="sAcoes" class="coluna" style="gap:12px;margin-top:12px">
               <div class="grupo" style="align-items:center">
-                <button class="botao" onclick="A('saplImportarParlamentares',{atualizarFotos:$('sFotos').checked,capitalizar:$('sCap').checked})">Importar parlamentares</button>
+                <button class="botao" data-on-click="UI:presidente_45">Importar parlamentares</button>
                 <label class="detalhe" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sFotos"> substituir fotos</label>
                 <label class="detalhe" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sCap" checked> nomes em MAIÚSCULAS → Nome Próprio</label>
               </div>
               <div class="grupo" style="align-items:center">
-                <button class="botao" onclick="importarMaterias()">Importar matérias em tramitação</button>
+                <button class="botao" data-on-click="UI:presidente_46">Importar matérias em tramitação</button>
                 <input class="campo" id="sAnos" style="width:120px" title="Anos, separados por vírgula">
                 <select class="campo" id="sTipos" multiple size="3" style="width:220px" title="Tipos de matéria (nenhum = todos)"></select>
                 <label class="detalhe" style="display:inline-flex;gap:6px;align-items:center">até <input class="campo" type="number" id="sLimite" value="100" min="1" max="500" style="width:80px"></label>
               </div>
               <div class="grupo" style="align-items:center">
-                <button class="botao" onclick="A('saplImportarPauta',{sessaoId:+$('sSessao').value,substituir:$('sSubst').checked})">Importar pauta da sessão</button>
+                <button class="botao" data-on-click="UI:presidente_47">Importar pauta da sessão</button>
                 <select class="campo" id="sSessao" style="flex:1;min-width:220px"></select>
                 <label class="detalhe" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sSubst"> substituir a pauta atual</label>
               </div>
@@ -562,7 +565,7 @@
             <h2>Mesa de som</h2>
             <div class="coluna" style="gap:10px">
               <label class="rot">Modelo da mesa ou sistema de microfones
-                <select class="campo" id="mModelo" onchange="mesaPreset(this.value)"></select></label>
+                <select class="campo" id="mModelo" data-on-change="UI:presidente_48"></select></label>
               <small class="suave" id="mAjuda"></small>
               <div id="mRede" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px">
                 <label class="rot">IP da mesa<input class="campo" id="mHost" placeholder="192.168.0.50"></label>
@@ -591,18 +594,18 @@
               <label class="linha">Reenviar o estado a cada 5 s (corrige mexidas manuais na mesa)<input type="checkbox" id="mReenviar"></label>
               <div class="grupo" style="align-items:center">
                 <span class="detalhe">Testar canal</span><input class="campo" type="number" min="1" id="mTesteCanal" value="1" style="width:80px">
-                <button class="botao pq ok" onclick="A('mesaTestar',{canal:+$('mTesteCanal').value,aberto:true})">Abrir</button>
-                <button class="botao pq" onclick="A('mesaTestar',{canal:+$('mTesteCanal').value,aberto:false})">Fechar</button>
+                <button class="botao pq ok" data-on-click="UI:presidente_49">Abrir</button>
+                <button class="botao pq" data-on-click="UI:presidente_50">Fechar</button>
                 <span class="esp" style="flex:1"></span>
-                <button class="botao principal" onclick="salvarMesa()">Salvar mesa de som</button>
+                <button class="botao principal" data-on-click="UI:presidente_51">Salvar mesa de som</button>
               </div>
               <small class="suave">Cada parlamentar tem um canal (Plenário → Editar). O servidor abre o canal de quem está com a palavra e fecha ao pausar, congelar, cortar ou esgotar o tempo.</small>
             </div>
           </div>
           <div class="grupo" style="justify-content:space-between">
-            <button class="botao perigo" onclick="zerar()">Zerar sessão…</button>
-            <span class="grupo"><button class="botao fantasma" onclick="carregarConfig()">Desfazer alterações</button>
-            <button class="botao principal" onclick="salvarConfig()">Salvar configurações</button></span>
+            <button class="botao perigo" data-on-click="UI:presidente_52">Zerar sessão…</button>
+            <span class="grupo"><button class="botao fantasma" data-on-click="UI:presidente_53">Desfazer alterações</button>
+            <button class="botao principal" data-on-click="UI:presidente_54">Salvar configurações</button></span>
           </div>
         </div>
       </div>
@@ -610,13 +613,13 @@
   </main>
 </div>
 
-<dialog id="dlg"><form method="dialog" onsubmit="return false">
-  <div class="cab"><b id="dlgTitulo"></b><button class="botao pq fantasma" value="x" onclick="dlg.close()">✕</button></div>
+<dialog id="dlg"><form method="dialog" data-on-submit="UI:presidente_55">
+  <div class="cab"><b id="dlgTitulo"></b><button class="botao pq fantasma" value="x" data-on-click="UI:presidente_56">✕</button></div>
   <div class="corpo" id="dlgCorpo"></div>
-  <div class="rodape"><button class="botao fantasma" onclick="dlg.close()">Cancelar</button><button class="botao principal" id="dlgOk">Salvar</button></div>
+  <div class="rodape"><button class="botao fantasma" data-on-click="UI:presidente_57">Cancelar</button><button class="botao principal" id="dlgOk">Salvar</button></div>
 </form></dialog>
 
-<dialog id="dlgCidade"><form method="dialog" onsubmit="return false">
+<dialog id="dlgCidade"><form method="dialog" data-on-submit="UI:presidente_58">
   <div class="cab"><b>De qual cidade é esta Câmara?</b></div>
   <div class="corpo" id="cidCorpo">
     <p class="detalhe" style="margin:0">Escolha o estado e o município. O LEGIS busca no <b>TSE</b> os vereadores eleitos em 2024
@@ -637,5 +640,67 @@
 <script src="/emendas.js"></script>
 <script src="/tramitacao.js"></script>
 <script src="/presidente-cidadao.js"></script>
+<script>/* ações dos botões fixos desta página (eventos.js) */
+Object.assign(window.UI, {
+  presidente_1(ev, el) { ev.preventDefault(); entrar(); },
+  presidente_2(ev, el) { PL.exigirTrocaPin('presidente', true); },
+  presidente_3(ev, el) { PL.sair('presidente').then(() => location.reload()); },
+  presidente_4(ev, el) { gravAlternar(); },
+  presidente_5(ev, el) { trAlternar(); },
+  presidente_6(ev, el) { ev.preventDefault(); perguntarRegimento('rgPergunta','rgResposta'); },
+  presidente_7(ev, el) { A('perguntasAbrir',{abertas:el.checked}); },
+  presidente_8(ev, el) { A('placarTelao',{mostrar:el.checked}); },
+  presidente_9(ev, el) { A('tribunaAbrir',{abertas:el.checked}); },
+  presidente_10(ev, el) { escolherDoBanco(); },
+  presidente_11(ev, el) { editarMateria(); },
+  presidente_12(ev, el) { alternarRemoto(); },
+  presidente_13(ev, el) { A('remotoNovaSala'); },
+  presidente_14(ev, el) { abrirVideo(); },
+  presidente_15(ev, el) { criarVirtual(); },
+  presidente_16(ev, el) { editarProjeto(); },
+  presidente_17(ev, el) { salvarRelevancia(); },
+  presidente_18(ev, el) { A('ideiaMeta',{meta:+$('idMeta').value}).then(carregarIdeias); },
+  presidente_19(ev, el) { ev.preventDefault(); PresCidadao.salvarNorma(el); },
+  presidente_20(ev, el) { ev.preventDefault(); PresCidadao.importar(el); },
+  presidente_21(ev, el) { todosPresentes(true); },
+  presidente_22(ev, el) { todosPresentes(false); },
+  presidente_23(ev, el) { verPinsIniciais(); },
+  presidente_24(ev, el) { editarParl(); },
+  presidente_25(ev, el) { A('blocoPorPartido',{partido:$('bpPartido').value,bloco:$('bpBloco').value}); },
+  presidente_26(ev, el) { csvTempos(); },
+  presidente_27(ev, el) { csvVotacoes(); },
+  presidente_28(ev, el) { print(); },
+  presidente_29(ev, el) { csvOcorrencias(); },
+  presidente_30(ev, el) { carregarResumo(); },
+  presidente_31(ev, el) { salvarVideo(); },
+  presidente_32(ev, el) { carregarSessoes(); },
+  presidente_33(ev, el) { logoAggilli(); },
+  presidente_34(ev, el) { cfgFases.push({nome:'Nova fase',min:5,totalMin:0});desenharFases(); },
+  presidente_35(ev, el) { cfgPartidos.push(['NOVO PARTIDO','#5b6b86']);desenharPartidos(); },
+  presidente_36(ev, el) { A('backupAgora'); },
+  presidente_37(ev, el) { enviarProgramacao(el.files); },
+  presidente_38(ev, el) { trPreset(); },
+  presidente_39(ev, el) { trSalvar(); },
+  presidente_40(ev, el) { ytRemoverChave(); },
+  presidente_41(ev, el) { ytSalvar(); },
+  presidente_42(ev, el) { salvarNorma(); },
+  presidente_43(ev, el) { salvarRodape(); },
+  presidente_44(ev, el) { salvarSapl(); },
+  presidente_45(ev, el) { A('saplImportarParlamentares',{atualizarFotos:$('sFotos').checked,capitalizar:$('sCap').checked}); },
+  presidente_46(ev, el) { importarMaterias(); },
+  presidente_47(ev, el) { A('saplImportarPauta',{sessaoId:+$('sSessao').value,substituir:$('sSubst').checked}); },
+  presidente_48(ev, el) { mesaPreset(el.value); },
+  presidente_49(ev, el) { A('mesaTestar',{canal:+$('mTesteCanal').value,aberto:true}); },
+  presidente_50(ev, el) { A('mesaTestar',{canal:+$('mTesteCanal').value,aberto:false}); },
+  presidente_51(ev, el) { salvarMesa(); },
+  presidente_52(ev, el) { zerar(); },
+  presidente_53(ev, el) { carregarConfig(); },
+  presidente_54(ev, el) { salvarConfig(); },
+  presidente_55(ev, el) { return false; },
+  presidente_56(ev, el) { dlg.close(); },
+  presidente_57(ev, el) { dlg.close(); },
+  presidente_58(ev, el) { return false; },
+});
+</script>
 </body>
 </html>

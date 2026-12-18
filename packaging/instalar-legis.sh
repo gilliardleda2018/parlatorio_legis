@@ -27,9 +27,17 @@
 set -euo pipefail
 
 REPO="gilliardleda2018/parlatorio_legis"
+CHAVE_ASSINATURA=""  # preenchida na publicação
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
 TTY=/dev/tty
 VERDE=$'\e[32m'; NEGRITO=$'\e[1m'; FIM=$'\e[0m'
+conferir_assinatura() {  # arquivo, assinatura (base64): Ed25519 com a CHAVE_ASSINATURA (igual a packaging/assinatura.sh)
+  local d ok=0; d=$(mktemp -d)
+  printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$CHAVE_ASSINATURA" > "$d/pub.pem"
+  base64 -d "$2" > "$d/sig" 2>/dev/null || ok=1
+  [ "$ok" = 0 ] && openssl pkeyutl -verify -rawin -pubin -inkey "$d/pub.pem" -in "$1" -sigfile "$d/sig" >/dev/null 2>&1 || ok=1
+  rm -rf "$d"; return $ok
+}
 PERGUNTAR=0
 NOME_DADO="${NOME:-}"
 MODELO=""
@@ -243,6 +251,12 @@ if [ -z "$DEB" ]; then
   curl -fsSL -o "$TMP/$NOME_DEB" "$URL"
   DEB="$TMP/$NOME_DEB"
   if curl -fsSL -o "$DEB.sha256" "$URL.sha256" 2>/dev/null; then
+    if [ -n "$CHAVE_ASSINATURA" ] && [ "${LEGIS_SEM_CONFERIR:-0}" != "1" ]; then
+      # pacote assinado pela Aggilli (packaging/assinatura.sh): .sha256 trocado na release não passa
+      curl -fsSL -o "$DEB.sha256.sig" "$URL.sha256.sig" 2>/dev/null || { echo "Sem a assinatura do pacote (.sha256.sig): instalação recusada."; exit 1; }
+      conferir_assinatura "$DEB.sha256" "$DEB.sha256.sig" || { echo "A assinatura do pacote não confere: instalação recusada."; exit 1; }
+      echo "  ${VERDE}✔${FIM} assinatura da Aggilli conferida"
+    fi
     (cd "$TMP" && sha256sum -c "$(basename "$DEB").sha256" >/dev/null) || { echo "O arquivo baixado não confere (SHA-256). Tente de novo."; exit 1; }
     echo "  ${VERDE}✔${FIM} $(basename "$DEB") (SHA-256 conferido)"
   elif [ "${LEGIS_SEM_CONFERIR:-0}" = "1" ]; then

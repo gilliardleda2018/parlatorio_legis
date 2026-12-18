@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Opinião do cidadão sobre cada item da pauta e inscrição na Tribuna Livre (inspirado no eComment da Granicus).
 
   * Opinião por item da pauta: a favor / contra / neutro, com comentário. Nome e e-mail obrigatórios; o e-mail

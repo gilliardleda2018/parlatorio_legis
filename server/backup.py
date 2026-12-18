@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Backup do Parlatório Legis.
 
 * Banco SQLite (estado, imagens, sessões, projetos, auditoria): cópia consistente pela

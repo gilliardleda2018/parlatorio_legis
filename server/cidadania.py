@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Participação do cidadão, nos moldes do Senado e da Câmara dos Deputados.
 
   * Enquete por projeto (Enquetes da Câmara): concordo/discordo, totalmente ou na maior parte; um voto por

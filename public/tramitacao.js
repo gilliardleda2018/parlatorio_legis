@@ -339,7 +339,7 @@
     seg.append(bt);
     const caixa = document.createElement('dialog');
     caixa.id = 'dlgTram';
-    caixa.innerHTML = '<form method="dialog" class="coluna" style="gap:12px" onsubmit="return false" id="formTram"></form>';
+    caixa.innerHTML = `<form method="dialog" class="coluna" style="gap:12px" ${on('submit', function (ev, el) { return false; })} id="formTram"></form>`;
     document.body.append(caixa);
     let M = null, rev = null;
     const token = () => PL.token('parlamentar');

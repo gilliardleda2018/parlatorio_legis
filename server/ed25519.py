@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Ed25519 (RFC 8032) só com a biblioteca padrão: o LEGIS não depende de pacotes de fora.
 
 Usado para conferir os pedidos assinados pelo Controle Aggilli (server/ecossistema.py). `assinar` existe para os

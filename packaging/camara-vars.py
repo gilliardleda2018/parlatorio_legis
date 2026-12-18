@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Lê o camara.json de uma release camara-* e imprime as variáveis para o bash (UF, MUN, NOME, CAM, YT)."""
 import json
 import shlex

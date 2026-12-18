@@ -46,13 +46,14 @@ class AcessoPeloServidor(TesteComServidor):
         # com o PIN inicial, nenhuma outra rota responde (só /api/eu e a troca)
         self.assertEqual(self.s.req("/api/sessoes", token=r["token"]).get("codigo"), "trocarPin")
         self.assertTrue(self.s.req("/api/eu", token=r["token"])["ator"]["deveTrocar"])
-        self.erro(self.s.req("/api/trocar-pin", {"atual": inicial, "novo": "1111"}, r["token"]), 400, "fácil")
-        self.erro(self.s.req("/api/trocar-pin", {"atual": "9999", "novo": "4829"}, r["token"]), 403)
-        self.ok(self.s.req("/api/trocar-pin", {"atual": inicial, "novo": "4829"}, r["token"]))
+        self.erro(self.s.req("/api/trocar-pin", {"atual": inicial, "novo": "111111"}, r["token"]), 400, "fácil")
+        self.erro(self.s.req("/api/trocar-pin", {"atual": inicial, "novo": "4829"}, r["token"]), 400, "6 a 8")
+        self.erro(self.s.req("/api/trocar-pin", {"atual": "9999", "novo": "482913"}, r["token"]), 403)
+        self.ok(self.s.req("/api/trocar-pin", {"atual": inicial, "novo": "482913"}, r["token"]))
         self.ok(self.s.acao(r["token"], "presenca"))
         self.assertNotIn(pid, self.s.req("/api/pins-iniciais", token=self.P)["pins"])
         self.assertEqual(self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": inicial})["HTTP"], 403)
-        self.assertIn("token", self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "4829"}))
+        self.assertIn("token", self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "482913"}))
 
     def test_bloqueio_por_tentativas(self):
         pid = self.ids[9]
@@ -83,7 +84,9 @@ class AuditoriaESegredos(TesteComServidor):
         t = s.entrar("parlamentar", ids[3])
         self.ok(s.acao(P, "votacaoAbrir", materia_id=pauta[0]["id"], tipo="secreta", quorum="simples"))
         self.ok(s.acao(t, "votar", valor="nao"))
-        self.ok(s.acao(P, "votarPor", pid=ids[4], valor="sim"))
+        # na secreta o painel não vota por ninguém: escolheria o voto no lugar do parlamentar
+        self.erro(s.acao(P, "votarPor", pid=ids[4], valor="sim"), 400, "próprio aparelho")
+        self.ok(s.acao(s.entrar("parlamentar", ids[4]), "votar", valor="sim"))
         self.ok(s.acao(P, "votacaoEncerrar"))
         self.ok(s.acao(P, "votacaoLimpar"))
         for (args,) in self._banco("select args from eventos where acao in ('votar', 'votarPor')"):
@@ -148,10 +151,14 @@ class ForcaBrutaNoPresidente(unittest.TestCase):
 
 
 class PinDoPresidentePorAmbiente(unittest.TestCase):
-    def test_pin_forte_no_ambiente_nao_obriga_troca(self):
+    def test_pin_do_instalador_obriga_troca(self):
+        """Quem instala (PIN_PRESIDENTE) não deve conhecer o PIN do Presidente: troca no primeiro acesso, depois não."""
         s = Servidor(PIN_PRESIDENTE="904172")
         try:
             r = s.req("/api/entrar", {"papel": "presidente", "pin": "904172"})
+            self.assertTrue(r["ator"]["deveTrocar"])
+            self.assertTrue(s.req("/api/trocar-pin", {"atual": "904172", "novo": "573918"}, r["token"]).get("ok"))
+            r = s.req("/api/entrar", {"papel": "presidente", "pin": "573918"})
             self.assertFalse(r["ator"]["deveTrocar"])
         finally:
             s.parar()

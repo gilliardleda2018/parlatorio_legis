@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Passkey / WebAuthn: confirmação do voto e da presença com a biometria (ou o bloqueio de tela) do próprio celular.
 
 Inspirado no Infoleg da Câmara dos Deputados (voto pelo aplicativo com identificação biométrica) e no ponto

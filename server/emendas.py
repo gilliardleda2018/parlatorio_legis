@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Emendas estruturadas, comparativo (redline) e redação final, sem bibliotecas externas.
 
 Inspirado no AT4AM (Parlamento Europeu), no LEOS (Comissão Europeia), no LexComp (Senado Federal) e na

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Análise prévia de uma proposição, como apoio à Mesa e às comissões (inspirada no programa Ulysses da Câmara).
 
 Duas camadas:

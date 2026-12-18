@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Legendas ao vivo: processo permanente que mantém o modelo carregado e transcreve pedaços de áudio.
 
 Protocolo (entrada padrão, binário): 4 bytes big-endian com o tamanho + o áudio (qualquer formato que o

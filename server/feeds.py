@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Acompanhar a Câmara sem precisar entrar no site (inspirado no SPLegis e nos feeds dos parlamentos).
 
   * Feeds Atom 1.0 (RFC 4287): projetos novos e mudanças de situação, um projeto, um vereador, sessões encerradas.
@@ -24,7 +25,7 @@ from email.utils import formatdate, make_msgid
 
 ATOM = "http://www.w3.org/2005/Atom"
 EVENTOS = {"pauta": "Incluído na pauta", "votacao": "Votação", "proposta": "Proposta registrada", "destaque": "Destaque na sessão virtual"}
-SITUACOES = {"aprovada": "aprovada", "rejeitada": "rejeitada", "sem_quorum": "sem quórum", "adiada": "adiada",
+SITUACOES = {"aprovada": "aprovada", "rejeitada": "rejeitada", "sem_quorum": "sem quórum", "empate": "empatada", "adiada": "adiada",
              "retirada": "retirada", "pendente": "pendente", "em_discussao": "em discussão", "em_votacao": "em votação",
              "em_tramitacao": "em tramitação", "em_pauta": "em pauta", "proposta": "proposta"}
 

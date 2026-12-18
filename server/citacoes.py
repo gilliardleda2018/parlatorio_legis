@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Links automáticos de citações de normas e identificadores LexML (urn:lex), mais um provedor OAI-PMH mínimo.
 
 Inspirado no Linkoln (CNR italiano), que reconhece citações em textos jurídicos, e no LexML Brasil, que dá a cada

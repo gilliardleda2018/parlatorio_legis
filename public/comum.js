@@ -80,7 +80,7 @@ const PL = (() => {
   }
   function exigirTrocaPin(papel, opcional = false) {
     if (document.getElementById('dlgPin')) return;
-    const minimo = papel === 'presidente' ? 6 : 4;
+    const minimo = 6;  // Presidência e parlamentares (servidor: PIN_MINIMO_PARLAMENTAR)
     const d = document.createElement('dialog');
     d.id = 'dlgPin';
     d.style.cssText = 'background:var(--cartao);color:var(--texto);border:0;border-top:4px solid var(--destaque-suave);border-radius:14px;padding:18px;width:min(400px,92vw)';
@@ -173,7 +173,7 @@ const PL = (() => {
   }
   const sigla = s => s ? `<span class="sigla" style="--cor-partido:${corPartido(s)}">${esc(s)}</span>` : '';
   const TIPOS = { aparte: 'Aparte', ordem: 'Questão de ordem', pelaordem: 'Pela ordem', inscricao: 'Inscrição' };
-  const SITUACOES = { pendente: 'Pendente', em_discussao: 'Em discussão', em_votacao: 'Em votação', aprovada: 'Aprovada', rejeitada: 'Rejeitada', adiada: 'Adiada', retirada: 'Retirada', sem_quorum: 'Sem quórum' };
+  const SITUACOES = { pendente: 'Pendente', em_discussao: 'Em discussão', em_votacao: 'Em votação', aprovada: 'Aprovada', rejeitada: 'Rejeitada', adiada: 'Adiada', retirada: 'Retirada', sem_quorum: 'Sem quórum', empate: 'Empate' };
   const QUORUNS = { simples: 'Maioria simples', absoluta: 'Maioria absoluta', dois_tercos: 'Dois terços' };
   const VOTOS = { sim: 'Sim', nao: 'Não', abst: 'Abstenção' };
   const ORIENTACOES = { sim: 'Sim', nao: 'Não', liberado: 'Liberado', obstrucao: 'Obstrução' };

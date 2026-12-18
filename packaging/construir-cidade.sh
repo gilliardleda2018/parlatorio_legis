@@ -124,7 +124,7 @@ VERSAO=${NOME_DEB#legis-"$SLUG"_}; VERSAO=${VERSAO%_all.deb}
 PASTA="legis-$SLUG-completo-$VERSAO"
 mkdir "$OBRA/$PASTA"
 cp "$DEB" "$DEB.sha256" "$OBRA/$PASTA/"
-install -m 0755 packaging/instalar-legis.sh "$OBRA/$PASTA/instalar-legis.sh"
+. packaging/assinatura.sh; instalador_com_chave "$OBRA/$PASTA/instalar-legis.sh"
 python3 - "$CAMARA_OK" packaging/LEIA-ME.md "$OBRA/$PASTA/LEIA-ME.md" <<'PY'   # sem sed: o nome não vira expressão
 import sys
 from pathlib import Path

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Primeiro acesso de cada aparelho: instala a autoridade certificadora da Câmara e abre o LEGIS sem aviso.
 
 O LEGIS da Câmara usa uma autoridade própria (tls.py), porque endereços da rede local (IP, NOME.local) não recebem

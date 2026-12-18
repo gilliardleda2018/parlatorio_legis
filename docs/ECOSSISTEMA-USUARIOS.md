@@ -31,8 +31,8 @@ Base: `<URL da Câmara>/v1/ecossistema/...` (o Controle monta `URL + '/v1' + cam
 |---|---|
 | `GET /ecossistema/perfis` | `admin`, `lider`, `parlamentar` |
 | `GET /ecossistema/organizacoes` | a Câmara, com o número de acessos ativos e a situação de suspensão |
-| `POST /ecossistema/organizacoes/1/suspender` `{"motivo"}` | suspende a Câmara por inadimplência (5–300 caracteres; 409 se já suspensa) |
-| `POST /ecossistema/organizacoes/1/reativar` | devolve o acesso (409 se não está suspensa) |
+| `POST /ecossistema/organizacoes/1/suspender` `{"motivo"}` | suspende a Câmara por inadimplência (5–300 caracteres; 409 se já suspensa ou agendada). Com o plenário em curso responde `suspensa: false`, `suspensao_agendada: true` e `suspensao_limite` (veja abaixo) |
+| `POST /ecossistema/organizacoes/1/reativar` `{"motivo"?}` | devolve o acesso ou cancela a suspensão agendada (409 se não há nenhuma). `motivo` opcional vai para a auditoria |
 | `GET /ecossistema/organizacoes/1/usuarios` | a Presidência e todos os parlamentares |
 | `POST /ecossistema/organizacoes/1/usuarios` `{email, nome, perfil, partido?}` | cadastra um parlamentar e devolve o PIN (201). `email` é opcional. Nome ou e-mail repetido → 409. `perfil: admin` → 409 (a Presidência já existe e é única) |
 | `PATCH .../usuarios/{id}` `{perfil}` | `parlamentar` ↔ `lider` |
@@ -59,6 +59,13 @@ inválidos; `413` corpo acima de 16 KiB. Corpo `{"detail": "..."}` em português
   (tabela `ecossistema_nonces`, limpa após 10 minutos).
 
 ## Suspensão por inadimplência
+
+**Se o plenário estiver em curso**, a suspensão não corta nada na hora: ela fica **agendada** e passa a valer quando a
+Presidência encerrar a sessão. Conta como sessão em curso: presença registrada, alguém na tribuna ou votação aberta.
+Assim uma votação nunca é interrompida e a sessão não corre risco de ser anulada. Enquanto está agendada, tudo funciona
+normalmente; o Controle vê `suspensao_agendada: true`. Se a sessão não for encerrada em 12 horas
+(`ECOSSISTEMA_LIMITE_SUSPENSAO_AGENDADA`, em segundos), a suspensão passa a valer mesmo assim. A efetivação entra na
+auditoria como `ecossistema.suspensao_efetivada`. Reativar antes disso cancela a suspensão agendada.
 
 Enquanto a Câmara estiver suspensa:
 
@@ -117,4 +124,5 @@ Com uma Câmara só, nada disso é preciso: o padrão é `legis`.
 `tests/test_ecossistema.py`: vetor do RFC 8032 e conferência cruzada com `cryptography` (se instalado), assinatura
 válida/inválida, sistema errado, janela, nonce repetido, corpo e caminho trocados, query assinada, 404 sem chave, cada
 rota, Presidência como último administrador, PIN temporário e troca obrigatória, bloqueio derrubando a sessão,
-auditoria sem PIN, suspensão bloqueando login e sessões abertas com o aviso, reativação devolvendo tudo e id por Câmara.
+auditoria sem PIN, suspensão bloqueando login e sessões abertas com o aviso, suspensão agendada com o plenário em curso
+(a votação segue e o encerramento da sessão a efetiva), reativação devolvendo tudo ou cancelando a agendada e id por Câmara.

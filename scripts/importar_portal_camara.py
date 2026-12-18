@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Importa vereadores e matérias do portal legislativo da câmara (plataforma legislativomunicipal.com).
 
 Uso: python3 scripts/importar_portal_camara.py https://www.cmtuntum.legislativomunicipal.com dados/tuntum.db

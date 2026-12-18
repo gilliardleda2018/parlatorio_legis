@@ -33,7 +33,8 @@ Já tem o LEGIS? Instale por cima: \`sudo apt install ./$NOME_DEB\`. Dados e con
 
 **SHA-256 do .deb:** \`$(cut -d' ' -f1 "dist/$NOME_DEB.sha256")\`
 EOF
-gh release create "$TAG" "$DEB" "dist/$NOME_DEB.sha256" dist/instalar-legis.sh "dist/legis-completo-$VERSAO.tar.gz" \
+ASSINATURA=(); [ -f "dist/$NOME_DEB.sha256.sig" ] && ASSINATURA=("dist/$NOME_DEB.sha256.sig")
+gh release create "$TAG" "$DEB" "dist/$NOME_DEB.sha256" "${ASSINATURA[@]}" dist/instalar-legis.sh "dist/legis-completo-$VERSAO.tar.gz" \
   --target "$(git rev-parse HEAD)" --title "LEGIS $VERSAO — $TITULO" --notes-file "$NOTAS" --latest
 rm -f "$NOTAS"
 echo "== conferindo o download"

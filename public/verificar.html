@@ -13,6 +13,7 @@
   .res { margin-top: 10px; font-weight: 600 }
   form.grupo .campo { flex: 1; min-width: 180px }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 <nav class="nav"><div class="menu">
@@ -25,7 +26,7 @@
     <h2>Registro de auditoria</h2>
     <p class="detalhe" style="margin-top:0">Cada ação no sistema (abrir votação, registrar presença, votar…) entra num registro em que cada linha leva o
       hash SHA-256 da anterior. Mudar, apagar ou inserir uma linha no meio quebra a corrente. Aqui o servidor recalcula a corrente inteira agora.</p>
-    <button class="botao principal" onclick="conferirCadeia()">Conferir o registro agora</button>
+    <button class="botao principal" data-on-click="UI:verificar_1">Conferir o registro agora</button>
     <div id="cadeia" class="res" aria-live="polite"></div>
   </section>
 
@@ -33,7 +34,7 @@
     <h2>Selo de uma ata</h2>
     <p class="detalhe" style="margin-top:0">Toda ata de sessão arquivada traz no fim um <b>Selo de integridade</b> (64 caracteres). Cole o selo para saber se ele
       corresponde a uma sessão arquivada e se o registro continua o mesmo desde o arquivamento.</p>
-    <form class="grupo" onsubmit="event.preventDefault(); conferirSelo()">
+    <form class="grupo" data-on-submit="UI:verificar_2">
       <input class="campo" id="selo" placeholder="Selo de integridade da ata" aria-label="Selo de integridade da ata" maxlength="80" autocomplete="off">
       <button class="botao principal">Conferir selo</button>
     </form>
@@ -45,7 +46,7 @@
     <p class="detalhe" style="margin-top:0">Depois de votar numa votação nominal, o vereador recebe no app um recibo (ex.: <code>K3FQ2-M7XDA</code>) e o código da votação.
       Cole os dois para conferir se o recibo corresponde a um voto registrado. A resposta é só “confere” ou “não confere”: não revela quem votou nem como.
       Se o voto foi mudado antes do encerramento, vale o recibo do último voto. Votações secretas não têm recibo.</p>
-    <form class="grupo" onsubmit="event.preventDefault(); conferirRecibo()">
+    <form class="grupo" data-on-submit="UI:verificar_3">
       <input class="campo" id="votacao" placeholder="Código da votação" aria-label="Código da votação" maxlength="20" autocomplete="off">
       <input class="campo" id="recibo" placeholder="Recibo" aria-label="Recibo do voto" maxlength="20" autocomplete="off">
       <button class="botao principal">Conferir recibo</button>
@@ -97,6 +98,13 @@ const h = new URLSearchParams(location.search);
 if (h.get('selo')) { $('selo').value = h.get('selo'); conferirSelo(); }
 if (h.get('votacao')) $('votacao').value = h.get('votacao');
 fetch('/api/transparencia').then(r => r.json()).then(t => { $('casaNav').textContent = t.casa.nome; Rodape.mostrar(t.rodape, t.casa); }).catch(() => {});
+</script>
+<script>/* ações dos botões fixos desta página (eventos.js) */
+Object.assign(window.UI, {
+  verificar_1(ev, el) { conferirCadeia(); },
+  verificar_2(ev, el) { ev.preventDefault(); conferirSelo(); },
+  verificar_3(ev, el) { ev.preventDefault(); conferirRecibo(); },
+});
 </script>
 </body>
 </html>

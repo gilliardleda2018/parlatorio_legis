@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Cola entre o servidor e os recursos de acompanhar (feeds.py), opinião na pauta e Tribuna Livre (tribuna.py)
 e citações/LexML/OAI-PMH (citacoes.py): rotas HTTP, ações da presidência e a vigia dos avisos por e-mail.
 

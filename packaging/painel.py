@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Painel dos pacotes de instalação do LEGIS (só para quem gera e entrega os pacotes).
 
     python3 packaging/painel.py            abre http://127.0.0.1:8099 no navegador
@@ -140,9 +141,13 @@ TAREFAS = Tarefas()
 
 def enderecos() -> list[dict]:
     """Endereços de onde outro servidor baixa: internet (painel publicado), rede local e Tailscale."""
-    r = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True)
+    try:
+        linhas = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True,
+                                timeout=5).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):  # sem o comando ip (container mínimo, macOS): segue sem a lista
+        linhas = []
     saida = [{"url": f"https://{PUBLICO}", "rede": "internet (de qualquer lugar)"}] if PUBLICO else []
-    for linha in r.stdout.splitlines():
+    for linha in linhas:
         partes = linha.split()
         if len(partes) < 4:
             continue

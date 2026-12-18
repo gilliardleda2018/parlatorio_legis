@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Transcrição automática dos discursos gravados.
 
 Escolha do motor pela variável TRANSCRICAO:

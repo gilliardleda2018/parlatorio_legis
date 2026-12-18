@@ -52,6 +52,8 @@ Cada parlamentar começa com um **PIN inicial aleatório e próprio** (6 dígito
 - PIN inicial, óbvio (0000, 1234, 1111, sequências) ou, no painel, com menos de 6 dígitos obriga a troca antes de qualquer outra coisa: até trocar, o servidor só responde a `/api/eu` e à troca de PIN.
 - A auditoria nunca grava PIN, senha, chave ou token, e no voto secreto registra só que a pessoa votou. Os logins ficam guardados só como hash: um backup do banco não abre sessões.
 - As páginas não podem ser abertas dentro de outro site (`Content-Security-Policy: frame-ancestors 'self'` e `X-Frame-Options`), e o endereço da mesa de som e a pasta do backup não vão para as telas públicas.
+- **Sem JavaScript inline:** a `Content-Security-Policy` não tem `'unsafe-inline'`. Cada página é servida com um `nonce` novo, e só os `<script>` dela rodam; os botões usam `public/eventos.js` (`${on('click', …)}` nos templates e `data-on-click="UI:…"` no HTML fixo), nunca `onclick="…"`. Um HTML injetado por engano não executa nada. `tests/test_csp.py` impede a volta de handlers inline.
+- **Pacotes assinados:** com a chave criada por `bash packaging/gerar-chave-assinatura.sh` (privada no segredo `LEGIS_CHAVE_ASSINATURA` do GitHub, pública em `packaging/chave-assinatura.pub`), cada `.sha256` publicado ganha um `.sha256.sig` (Ed25519, `packaging/assinatura.sh`). Os instaladores trazem a chave pública e recusam pacote baixado sem assinatura válida. Sem a chave, tudo segue só com o SHA-256.
 - Pedidos malformados, conexões paradas e excesso de conexões são recusados sem derrubar o servidor.
 - O login expira após 12 h sem uso no painel do presidente e 30 dias no celular, e nunca dura mais de 90 dias. Trocar o PIN encerra os outros acessos daquela conta.
 - Votar ou pedir destaque na sessão virtual exige confirmar o PIN. O app pode lembrar por 10 minutos, só naquela página.
@@ -527,7 +529,7 @@ O texto e a ementa do projeto, na página pública, ganham links nas normas cita
 Tudo o que muda de uma Câmara para outra fica num arquivo só: `cidades/<nome>/camara.json`, com o brasão ao lado. Ele guarda estado, município, nome, cores, contatos, rádio, plenário virtual e videoconferência, nomes extras do certificado, link do YouTube, recursos e tempos do Regimento. Guia completo em [`cidades/LEIA-ME.md`](cidades/LEIA-ME.md).
 
 - **Nova cidade:** copie `cidades/modelo/`, preencha e confira (`python3 packaging/modelo.py validar …`). Fazer commit na `main` publica o pacote dela, com o comando de instalação. Outras formas: `sudo bash instalar-legis.sh --modelo <arquivo ou https://…>` direto no servidor, sem gerar pacote; ou `bash packaging/construir-cidade.sh --modelo …` para levar num pendrive.
-- **Tuntum** fica em `cidades/tuntum/`, **congelada**: as versões novas do LEGIS não regeneram o pacote dela sozinhas. Para atualizar de propósito: `bash packaging/publicar-camara.sh --modelo cidades/tuntum/camara.json --forcar`.
+- **Tuntum** fica em `cidades/tuntum/` e é a Câmara modelo: cada versão nova do LEGIS regenera o pacote dela, como o das outras Câmaras. Para congelar uma Câmara, use `"congelada": true` no modelo (e `--forcar` para atualizar de propósito).
 - **Todo pacote já vem com:**
   - rádio da Câmara;
   - plenário virtual e sessão remota prontos;
@@ -551,3 +553,12 @@ Tuntum tem, além dos vereadores do TSE, os dados reais do portal da Câmara (pl
 - **A instalação importa o portal** em segundo plano, logo depois de instalar (`/var/log/legis-extras.log`). Para atualizar depois: `sudo legis importar-portal`.
 - **O pacote é completo:** o Docker é instalado e ligado antes do LEGIS, e a videoconferência própria (Jitsi), a IA local, a transcrição e a internet (Tailscale) entram sem depender de nada instalado à mão.
 - Vereadores novos que vêm do portal recebem PIN inicial aleatório, como os do TSE. Nunca `0000`.
+
+## Licença
+
+O LEGIS é software livre, distribuído sob a [GNU Affero General Public License, versão 3](LICENSE) (`AGPL-3.0-only`).
+Quem modifica o sistema e o oferece pela rede (como as Câmaras, para vereadores e cidadãos) deve disponibilizar o
+código-fonte correspondente a quem o usa. O rodapé público de cada Câmara traz o link **Código-fonte (AGPL-3.0)**
+para este repositório, e o pacote `.deb` leva o texto da licença em `/usr/share/doc/legis/copyright`.
+
+© Aggilli Intelligence.

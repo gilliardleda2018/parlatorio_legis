@@ -51,6 +51,7 @@
   .vazio { color: var(--suave) }
   #dica { position: fixed; pointer-events: none; background: var(--cartao2); color: var(--texto); padding: 8px 10px; border-radius: 8px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 50; display: none; max-width: 260px }
 </style>
+<script src="/eventos.js"></script>
 </head>
 <body>
 <nav class="nav"><div class="menu">
@@ -75,7 +76,7 @@ const urlSegura = u => { const t = String(u ?? '').trim(); return /^(https?:\/\/
 const num = n => (n ?? 0).toLocaleString('pt-BR');
 const data = ms => new Date(ms).toLocaleDateString('pt-BR');
 function dur(seg) { seg = Math.round(seg || 0); const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60); return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`; }
-const SIT = { em_tramitacao: 'Em tramitação', em_pauta: 'Em pauta', aprovada: 'Aprovado', rejeitada: 'Rejeitado', retirada: 'Retirado', arquivado: 'Arquivado', sem_quorum: 'Sem quórum', adiada: 'Adiada' };
+const SIT = { em_tramitacao: 'Em tramitação', em_pauta: 'Em pauta', aprovada: 'Aprovado', rejeitada: 'Rejeitado', retirada: 'Retirado', arquivado: 'Arquivado', sem_quorum: 'Sem quórum', empate: 'Empate', adiada: 'Adiada' };
 const VOTO = { sim: 'Sim', nao: 'Não', abst: 'Abstenção' };
 const PARTES = ['presenca', 'debates', 'producao', 'votacoes'];
 const NOMES = { presenca: 'Presença', debates: 'Debates', producao: 'Projetos', votacoes: 'Votações nominais' };

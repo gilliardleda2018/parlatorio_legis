@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Lê o modelo de uma cidade (cidades/<nome>/camara.json) para os scripts de empacotamento.
 
   python3 packaging/modelo.py validar cidades/tuntum/camara.json

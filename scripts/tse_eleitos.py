@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Cria um banco do Parlatório Legis com os vereadores ELEITOS de um município (dados oficiais).
 
 Uso: python3 scripts/tse_eleitos.py MA "Tuntum" dados/tuntum.db

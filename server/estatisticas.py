@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Estatísticas das sessões arquivadas e relevância social dos projetos.
 
 A nota de relevância é um apoio à priorização, não um juízo objetivo: vem da

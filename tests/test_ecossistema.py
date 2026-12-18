@@ -191,7 +191,7 @@ class ApiDoEcossistema(unittest.TestCase):
         # entra com o PIN dado pelo Controle e é obrigada a trocar
         e = self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": pin})
         self.assertTrue(e["ator"]["deveTrocar"])
-        self.assertTrue(self.s.req("/api/trocar-pin", {"atual": pin, "novo": "4826"}, e["token"]).get("ok"))
+        self.assertTrue(self.s.req("/api/trocar-pin", {"atual": pin, "novo": "482617"}, e["token"]).get("ok"))
         tok = e["token"]
         self.assertTrue(self.s.req("/api/acao", {"nome": "presenca", "args": {}}, tok).get("ok"))
         # perfil
@@ -203,17 +203,17 @@ class ApiDoEcossistema(unittest.TestCase):
         st, r = self.c("POST", f"/organizacoes/1/usuarios/{pid}/bloquear")
         self.assertEqual((st, r["ativo"]), (200, False))
         self.assertEqual(self.s.req("/api/acao", {"nome": "presenca", "args": {}}, tok)["HTTP"], 401)
-        r = self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "4826"})
+        r = self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "482617"})
         self.assertEqual((r["HTTP"], r["codigo"]), (403, "bloqueado"))
         st, r = self.c("POST", f"/organizacoes/1/usuarios/{pid}/liberar")
         self.assertEqual((st, r["ativo"]), (200, True))
-        self.assertIn("token", self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "4826"}))
+        self.assertIn("token", self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "482617"}))
         # redefinir PIN: novo PIN uma vez, o antigo para de valer, troca obrigatória
         st, r = self.c("POST", f"/organizacoes/1/usuarios/{pid}/senha")
         self.assertEqual(st, 200)
         novo = r["senha_temporaria"]
         self.assertTrue(r["troca_de_senha_pendente"])
-        self.assertEqual(self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "4826"})["HTTP"], 403)
+        self.assertEqual(self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": "482617"})["HTTP"], 403)
         self.assertTrue(self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid, "pin": novo})["ator"]["deveTrocar"])
         # excluir
         st, r = self.c("DELETE", f"/organizacoes/1/usuarios/{pid}")
@@ -253,7 +253,55 @@ class ApiDoEcossistema(unittest.TestCase):
                          ["troca_de_senha_pendente"])
         type(self).P = e["token"]
 
+    def _sem_sessao_em_curso(self):
+        """Encerra a sessão atual (arquiva) para que nada esteja em curso no plenário."""
+        r = self.s.acao(self.s.entrar("presidente"), "sessaoEncerrar", proximoTitulo="Próxima Sessão Ordinária")
+        self.assertTrue(r.get("ok"), r)
+
+    def test_suspensao_agendada_com_sessao_em_curso(self):
+        """Com o plenário em curso, a suspensão espera o encerramento da sessão (decisão da Aggilli)."""
+        self._sem_sessao_em_curso()
+        P = self.s.entrar("presidente")
+        pid = self.ids[5]
+        tok = self.s.entrar("parlamentar", pid)
+        self.assertTrue(self.s.acao(P, "presenca", pid=pid, presente=True).get("ok"))   # sessão em curso
+        pauta = self.s.estado()["pauta"]
+        self.assertTrue(self.s.acao(P, "votacaoAbrir", materia_id=pauta[0]["id"], tipo="nominal", quorum="simples").get("ok"))
+        st, r = self.c("POST", "/organizacoes/1/suspender", {"motivo": "Fatura de dezembro em aberto"})
+        self.assertEqual(st, 200, r)
+        self.assertFalse(r["suspensa"])
+        self.assertTrue(r["suspensao_agendada"])
+        self.assertTrue(r["suspensao_limite"])
+        self.assertEqual(self.c("POST", "/organizacoes/1/suspender", {"motivo": "de novo"})[0], 409)
+        # a votação segue: o parlamentar vota, a Presidência encerra e apura
+        self.assertTrue(self.s.acao(tok, "votar", valor="sim").get("ok"))
+        self.assertTrue(self.s.acao(P, "votacaoEncerrar").get("ok"))
+        self.assertTrue(self.s.acao(P, "votacaoLimpar").get("ok"))
+        self.assertIn("token", self.s.req("/api/entrar", {"papel": "parlamentar", "pid": pid,
+                                                          "pin": self.s.pins[("parlamentar", pid)]}))
+        # encerrar a sessão efetiva a suspensão
+        self.assertTrue(self.s.acao(P, "sessaoEncerrar", proximoTitulo="Sessão seguinte").get("ok"))
+        org = self.c("GET", "/organizacoes")[1]["itens"][0]
+        self.assertTrue(org["suspensa"])
+        self.assertFalse(org["suspensao_agendada"])
+        self.assertEqual(self.s.req("/api/acao", {"nome": "presenca", "args": {}}, tok)["codigo"], "suspensa")
+        acoes = [a for _, a, _ in self.eventos()]
+        self.assertIn("ecossistema.suspensao_efetivada", acoes)
+        st, r = self.c("POST", "/organizacoes/1/reativar", {"motivo": "Pagamento confirmado"})
+        self.assertEqual((st, r["suspensa"]), (200, False))
+
+    def test_reativar_cancela_suspensao_agendada(self):
+        self._sem_sessao_em_curso()
+        P = self.s.entrar("presidente")
+        self.assertTrue(self.s.acao(P, "presenca", pid=self.ids[6], presente=True).get("ok"))
+        self.assertTrue(self.c("POST", "/organizacoes/1/suspender", {"motivo": "Fatura em aberto"})[1]["suspensao_agendada"])
+        st, r = self.c("POST", "/organizacoes/1/reativar")
+        self.assertEqual((st, r["suspensa"], r["suspensao_agendada"]), (200, False, False))
+        self.assertTrue(self.s.acao(P, "sessaoEncerrar", proximoTitulo="Outra sessão").get("ok"))
+        self.assertFalse(self.c("GET", "/organizacoes")[1]["itens"][0]["suspensa"])
+
     def test_suspensao_por_inadimplencia(self):
+        self._sem_sessao_em_curso()   # sem sessão em curso a suspensão vale na hora
         pid = self.ids[3]
         tok_parl = self.s.entrar("parlamentar", pid)
         pin_parl = self.s.pins[("parlamentar", pid)]

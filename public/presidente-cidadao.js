@@ -20,8 +20,8 @@
           <span class="chip ${o.situacao === 'pendente' ? 'ambar' : 'sim'}">${o.situacao}</span> ${ICONE[o.posicao]} <b>${esc(o.nome)}</b> (${NOME[o.posicao]})
           <small class="suave">${esc(o.email)}${o.bairro ? ' · ' + esc(o.bairro) : ''}</small>
           <div style="white-space:pre-wrap;font-size:14px;margin:2px 0">${esc(o.texto)}</div>
-          <div class="grupo">${o.situacao === 'pendente' ? `<button class="botao pq ok" onclick="A('opiniaoModerar',{id:'${esc(o.id)}',situacao:'aprovado'})">Aprovar</button>` : ''}
-            <button class="botao pq fantasma" onclick="A('opiniaoModerar',{id:'${esc(o.id)}',situacao:'recusado'})">${o.situacao === 'pendente' ? 'Recusar' : 'Despublicar'}</button></div></div>`).join('')}
+          <div class="grupo">${o.situacao === 'pendente' ? `<button class="botao pq ok" ${on('click', function (ev, el) { A('opiniaoModerar',{id:`${o.id}`,situacao:'aprovado'}); })}>Aprovar</button>` : ''}
+            <button class="botao pq fantasma" ${on('click', function (ev, el) { A('opiniaoModerar',{id:`${o.id}`,situacao:'recusado'}); })}>${o.situacao === 'pendente' ? 'Recusar' : 'Despublicar'}</button></div></div>`).join('')}
       </div>`).join('') : '<p class="vazio" style="margin:6px 0 0">Pauta vazia.</p>';
   }
 
@@ -36,9 +36,9 @@
     el.innerHTML = todas.filter(i => i.situacao !== 'recusado').map(i => `<div class="contrib" style="margin-top:8px">
         <span class="chip ${i.situacao === 'pendente' ? 'ambar' : 'sim'}" style="float:right">${i.situacao === 'aprovado' ? i.ordem + 'º' : 'pendente'}</span>
         <b>${esc(i.nome)}</b> · ${esc(i.entidade)} <small class="suave">${esc(i.contato)}</small><div style="font-size:14px">${esc(i.tema)}</div>
-        <div class="grupo" style="margin-top:4px">${i.situacao === 'pendente' ? `<button class="botao pq ok" onclick="A('tribunaModerar',{id:'${esc(i.id)}',situacao:'aprovado'})">Aprovar</button>`
-          : `<button class="botao pq" onclick="A('tribunaMover',{id:'${esc(i.id)}',d:-1})" aria-label="Subir">↑</button><button class="botao pq" onclick="A('tribunaMover',{id:'${esc(i.id)}',d:1})" aria-label="Descer">↓</button>`}
-          <button class="botao pq fantasma" onclick="A('tribunaModerar',{id:'${esc(i.id)}',situacao:'recusado'})">Recusar</button></div></div>`).join('')
+        <div class="grupo" style="margin-top:4px">${i.situacao === 'pendente' ? `<button class="botao pq ok" ${on('click', function (ev, el) { A('tribunaModerar',{id:`${i.id}`,situacao:'aprovado'}); })}>Aprovar</button>`
+          : `<button class="botao pq" ${on('click', function (ev, el) { A('tribunaMover',{id:`${i.id}`,d:-1}); })} aria-label="Subir">↑</button><button class="botao pq" ${on('click', function (ev, el) { A('tribunaMover',{id:`${i.id}`,d:1}); })} aria-label="Descer">↓</button>`}
+          <button class="botao pq fantasma" ${on('click', function (ev, el) { A('tribunaModerar',{id:`${i.id}`,situacao:'recusado'}); })}>Recusar</button></div></div>`).join('')
       || '<p class="vazio" style="margin:6px 0 0">Nenhuma inscrição para esta sessão.</p>';
   }
 
@@ -50,7 +50,7 @@
     $('nmLocal').innerHTML = r.localidade ? `Localidade LexML: <code>${esc(r.localidade)}</code>` : '<span class="chip ambar">informe UF e município da Câmara para gerar as URNs municipais</span>';
     el.innerHTML = r.normas.length ? r.normas.slice(0, 200).map(n => `<div style="padding:6px 0;border-top:1px solid var(--linha);font-size:14px">
         <b>${esc(n.nome)}</b> <span class="suave">${esc(n.ementa || '')}</span><br><code style="font-size:12px">${esc(n.urn || '—')}</code>
-        <button class="botao pq fantasma" style="float:right" onclick="A('normaMunicipalRemover',{id:'${esc(n.id)}'}).then(()=>PresCidadao.normas())">Remover</button></div>`).join('')
+        <button class="botao pq fantasma" style="float:right" ${on('click', function (ev, el) { A('normaMunicipalRemover',{id:`${n.id}`}).then(()=>PresCidadao.normas()); })}>Remover</button></div>`).join('')
       + (r.normas.length > 200 ? `<p class="suave">… e mais ${r.normas.length - 200} (veja em <a href="/normas" target="_blank">/normas</a>).</p>` : '')
       : '<p class="vazio">Nenhuma norma cadastrada.</p>';
   }

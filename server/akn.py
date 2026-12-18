@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Exportação em Akoma Ntoso 3.0 (OASIS LegalDocML), o padrão internacional de documentos legislativos
 usado pelo Senado italiano, pelo Parlamento Europeu e, com adaptações, pelo Senado brasileiro (LexML).
 
