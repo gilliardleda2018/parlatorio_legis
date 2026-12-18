@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Dados oficiais e públicos de um município para configurar a Câmara.
 
   * TSE, resultados das Eleições Municipais 2024 (1º turno): vereadores eleitos com

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Integridade do LEGIS: auditoria à prova de adulteração, selo da ata, recibo do voto e registro do uso de IA.
 
 * Cadeia de hashes na tabela ``eventos``: cada linha nova guarda

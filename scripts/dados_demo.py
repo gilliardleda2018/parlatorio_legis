@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Cria dados de DEMONSTRAÇÃO (fictícios) para apresentar os dashboards.
 
 Uso: python3 scripts/dados_demo.py dados/demo.db

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Segurança de acesso: PIN com hash, bloqueio por tentativas e regras de PIN fraco.
 
 * PINs nunca ficam em texto: PBKDF2-SHA256 com sal individual (`pbkdf2$iteracoes$sal$hash`).

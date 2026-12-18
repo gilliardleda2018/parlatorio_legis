@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Integração com a mesa de som.
 
 O servidor calcula, a cada mudança, quais canais devem estar abertos

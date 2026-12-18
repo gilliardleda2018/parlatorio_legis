@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Assistente do Regimento Interno e da Lei Orgânica (inspirado no Ulysses Chat da Câmara dos Deputados).
 
 A Mesa cadastra as normas da Câmara (texto colado, .txt ou PDF). Cada artigo vira um trecho com o

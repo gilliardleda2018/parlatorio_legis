@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Protocolo eletrônico, tramitação com comissões e pedidos de informação ao Executivo.
 
 Inspirado no SAPL 3.1 (Interlegis), no SPLegis da Câmara Municipal de São Paulo, no Granicus

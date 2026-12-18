@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Transmissão da sessão para o YouTube ao vivo (RTMP ou RTMPS).
 
 O navegador da mesa já manda a sessão em partes de 1 s (as mesmas da rádio). Duas imagens:

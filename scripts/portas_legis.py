@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Escolhe as portas TCP da primeira instalação nativa do LEGIS."""
 import errno
 from itertools import chain

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Modelo de linguagem do LEGIS: resumos de ata, respostas sobre discursos e o assistente do cidadão.
 
 Escolha pela variável IA:

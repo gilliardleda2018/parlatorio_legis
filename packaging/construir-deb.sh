@@ -47,6 +47,7 @@ mkdir -p "$R/opt/legis/packaging" && cp packaging/modelo.py "$R/opt/legis/packag
 mkdir -p "$R/opt/legis/deploy" && cp -r deploy/tailscale deploy/radio deploy/jitsi "$R/opt/legis/deploy/"
 find "$R/opt/legis" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
 cp deploy/deb/README.md "$R/usr/share/doc/legis/README.md"
+cp LICENSE "$R/usr/share/doc/legis/copyright"   # AGPL-3.0: o texto da licença vai junto com o pacote
 printf 'LEGIS — Sistema de Gestão Parlamentar\nCopyright Aggilli Intelligence.\nCódigo-fonte: https://github.com/gilliardleda2018/parlatorio_legis\n' > "$R/usr/share/doc/legis/copyright"
 
 find "$R/usr" -type d -exec chmod 0755 {} + ; find "$R/usr" -type f -exec chmod 0644 {} +

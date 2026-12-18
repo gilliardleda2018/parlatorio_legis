@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Cliente do SAPL (Sistema de Apoio ao Processo Legislativo, Interlegis).
 
 Somente leitura, pela API REST pública de cada instância (`https://sapl.<cidade>.<uf>.leg.br/api/`):

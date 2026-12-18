@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Consulta pública dos projetos, artigo por artigo, com devolutiva ao cidadão.
 
 Inspirado no Wikilegis (Câmara dos Deputados) e no Decidim: o cidadão comenta um artigo ou apoia um

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Perguntas sobre a Câmara, respondidas a partir dos próprios dados do LEGIS.
 
 Busca os trechos mais parecidos com a pergunta (TF-IDF, sem bibliotecas externas) entre discursos

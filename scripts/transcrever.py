@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Transcreve um áudio com faster-whisper e imprime o resultado em JSON (uma linha).
 
 Roda no Python do ambiente criado por scripts/instalar_transcricao.sh; o servidor chama este script

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Transmissão ao vivo da sessão para um servidor de rádio (Icecast ou AzuraCast).
 
 O navegador da mesa capta a saída da mesa de som e manda o áudio em partes de 1 s (WebM/Ogg Opus).

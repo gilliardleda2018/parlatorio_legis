@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """HTTPS na rede local.
 
 Cria (uma vez) uma autoridade certificadora própria da casa legislativa e um

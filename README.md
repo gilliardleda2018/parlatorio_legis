@@ -527,7 +527,7 @@ O texto e a ementa do projeto, na página pública, ganham links nas normas cita
 Tudo o que muda de uma Câmara para outra fica num arquivo só: `cidades/<nome>/camara.json`, com o brasão ao lado. Ele guarda estado, município, nome, cores, contatos, rádio, plenário virtual e videoconferência, nomes extras do certificado, link do YouTube, recursos e tempos do Regimento. Guia completo em [`cidades/LEIA-ME.md`](cidades/LEIA-ME.md).
 
 - **Nova cidade:** copie `cidades/modelo/`, preencha e confira (`python3 packaging/modelo.py validar …`). Fazer commit na `main` publica o pacote dela, com o comando de instalação. Outras formas: `sudo bash instalar-legis.sh --modelo <arquivo ou https://…>` direto no servidor, sem gerar pacote; ou `bash packaging/construir-cidade.sh --modelo …` para levar num pendrive.
-- **Tuntum** fica em `cidades/tuntum/`, **congelada**: as versões novas do LEGIS não regeneram o pacote dela sozinhas. Para atualizar de propósito: `bash packaging/publicar-camara.sh --modelo cidades/tuntum/camara.json --forcar`.
+- **Tuntum** fica em `cidades/tuntum/` e é a Câmara modelo: cada versão nova do LEGIS regenera o pacote dela, como o das outras Câmaras. Para congelar uma Câmara, use `"congelada": true` no modelo (e `--forcar` para atualizar de propósito).
 - **Todo pacote já vem com:**
   - rádio da Câmara;
   - plenário virtual e sessão remota prontos;
@@ -551,3 +551,12 @@ Tuntum tem, além dos vereadores do TSE, os dados reais do portal da Câmara (pl
 - **A instalação importa o portal** em segundo plano, logo depois de instalar (`/var/log/legis-extras.log`). Para atualizar depois: `sudo legis importar-portal`.
 - **O pacote é completo:** o Docker é instalado e ligado antes do LEGIS, e a videoconferência própria (Jitsi), a IA local, a transcrição e a internet (Tailscale) entram sem depender de nada instalado à mão.
 - Vereadores novos que vêm do portal recebem PIN inicial aleatório, como os do TSE. Nunca `0000`.
+
+## Licença
+
+O LEGIS é software livre, distribuído sob a [GNU Affero General Public License, versão 3](LICENSE) (`AGPL-3.0-only`).
+Quem modifica o sistema e o oferece pela rede (como as Câmaras, para vereadores e cidadãos) deve disponibilizar o
+código-fonte correspondente a quem o usa. O rodapé público de cada Câmara traz o link **Código-fonte (AGPL-3.0)**
+para este repositório, e o pacote `.deb` leva o texto da licença em `/usr/share/doc/legis/copyright`.
+
+© Aggilli Intelligence.
