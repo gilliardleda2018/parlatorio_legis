@@ -3907,7 +3907,8 @@ class Manipulador(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy",
                          "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; "
                          f"script-src 'self'{f" 'nonce-{nonce}'" if nonce else ''} https://vlibras.gov.br "
-                         f"https://*.vlibras.gov.br {origem_jitsi}".strip())
+                         # vlibras.gov.br/app redireciona para o espelho oficial no jsDelivr: só o repositório do gov.br
+                         f"https://*.vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/ {origem_jitsi}".strip())
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
