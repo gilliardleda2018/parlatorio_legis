@@ -62,6 +62,7 @@ import resumo as resumo_mod
 import integridade
 import modelo_cidade
 import tramitacao
+import ecossistema
 from texto import _sem_acento
 from mesa import CFG_PADRAO, DRIVERS as DRIVERS_MESA, PRESETS, SERIAL_RE as SERIAL_MESA, Mesa
 
@@ -167,7 +168,9 @@ def pin_exige_troca(papel: str, pin: str, pid) -> bool:
     if papel == "presidente":
         # PIN curto (menos de 6) ou o inicial aleatório mostrado no log: troca obrigatória.
         # Um PIN_PRESIDENTE forte do ambiente (ex.: o sorteado pelo instalador da AWS) pode seguir valendo.
-        return len(str(pin)) < 6 or (not S.get("_pinPresidente") and pin == S.get("_pinInicialPresidente"))
+        # PIN dado pelo Controle Aggilli (server/ecossistema.py) também é temporário
+        return len(str(pin)) < 6 or (not S.get("_pinPresidente") and pin == S.get("_pinInicialPresidente")) \
+            or bool(S["_ecossistema"].get("presidenteTemporario"))
     return pid in S["_pinsIniciais"]
 
 
@@ -358,6 +361,7 @@ def NOVOS_CAMPOS() -> dict:
                          "tls": False, "bitrate": 128},
         "youtube": {"configurado": False, "ligado": True, "link": ""},   # sem a chave: ela fica em _youtube
         "_youtube": {"url": youtube.URL_PADRAO, "chave": ""},
+        "_ecossistema": ecossistema.estado_padrao(),  # suspensão e bloqueios vindos do Controle Aggilli
     }
 
 
@@ -396,6 +400,8 @@ def carregar() -> dict:
         estado.setdefault(k, v)
     for k, v in CFG_PADRAO.items():
         estado["mesa"].setdefault(k, v)
+    for k, v in ecossistema.estado_padrao().items():
+        estado["_ecossistema"].setdefault(k, v)
     estado["cfg"].setdefault("transcricaoAutoPublicar", False)
     if JITSI_URL and estado["remoto"].get("servidor") == "https://meet.jit.si":  # instalou o Jitsi próprio
         estado["remoto"]["servidor"] = JITSI_URL
@@ -3069,6 +3075,7 @@ def aplicar_cidade(dados: dict):
     for k in ("presenca", "filas", "orador", "interr", "pedidos", "votacao"):
         S[k] = novo[k]
     S["pauta"], S["parls"], S["_pins"], S["_pinsIniciais"] = [], [], {}, {}
+    S["_ecossistema"].update(bloqueados=[], emails={})   # a suspensão da Câmara (se houver) continua
     S["_tokens"] = {t: a for t, a in S["_tokens"].items() if a.get("papel") == "presidente"}
     if dados.get("populacao"):
         S["relevancia"]["populacao"] = dados["populacao"]
@@ -3616,7 +3623,7 @@ class Manipulador(BaseHTTPRequestHandler):
         token = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
         ct = chave_token(token) if token else None
         a = S["_tokens"].get(ct) if ct else None
-        if not a:
+        if not a or eco.suspensa():  # Câmara suspensa pelo Controle: nenhum acesso vale (os tokens ficam guardados)
             return None
         ocioso = OCIOSO_PRESIDENTE if a["papel"] == "presidente" else OCIOSO_PARLAMENTAR
         if agora() - a.get("uso", 0) > ocioso or agora() - a.get("criado", 0) > VALIDADE_MAXIMA:
@@ -3674,14 +3681,42 @@ class Manipulador(BaseHTTPRequestHandler):
             if self.command != "HEAD":
                 self.wfile.write(corpo)
             return True
-        self.send_response(308 if self.command == "POST" else 301)
+        self.send_response(301 if self.command in ("GET", "HEAD") else 308)
         self.send_header("Location", f"https://{host}:{PORTA_HTTPS}{self.path}")
         self.send_header("Content-Length", "0")
         self.end_headers()
         return True
 
+    def _ecossistema(self) -> bool:
+        """/v1/ecossistema/...: pedidos assinados do Controle Aggilli (server/ecossistema.py)."""
+        if not self.path.startswith("/v1/ecossistema"):
+            return False
+        try:
+            n = self._tamanho()
+        except Erro:
+            return self._json(400, {"detail": "Content-Length inválido"})
+        if n > ecossistema.MAX_CORPO:
+            return self._json(413, {"detail": "Corpo grande demais"})
+        corpo = self.rfile.read(n) if n else b""
+        try:
+            return self._json(*eco.rota(self.command, self.path, self.headers, corpo))
+        except Exception:
+            print("Erro inesperado na API do ecossistema:", flush=True)
+            traceback.print_exc()
+            return self._json(500, {"detail": "Erro interno do LEGIS"})
+
+    def do_PATCH(self):
+        if self._redirecionar():
+            return
+        if not self._ecossistema():
+            self._json(404, {"erro": "Não encontrado."})
+
+    do_DELETE = do_PATCH
+
     def do_GET(self):
         try:
+            if self.path.startswith("/v1/ecossistema"):
+                return self._redirecionar() or self._ecossistema()
             return self._do_get()
         except TrocaPin:
             return self._json(403, {"erro": "Troque o PIN inicial antes de continuar.", "codigo": "trocarPin"})
@@ -3758,10 +3793,13 @@ class Manipulador(BaseHTTPRequestHandler):
                 ator = self._ator()
                 if not ator or ator["papel"] != "presidente":
                     return self._json(403, {"erro": "Só o painel do presidente."})
-                return self._json(200, {"pins": dict(S["_pinsIniciais"])})
+                # PIN dado pelo Controle Aggilli não fica guardado ("" aqui): só quem recebeu a resposta o conhece
+                return self._json(200, {"pins": {k: v for k, v in S["_pinsIniciais"].items() if v}})
         if caminho == "/api/eu":
             with trava:
                 a = self._ator(troca_ok=True)
+            if eco.suspensa() and self.headers.get("Authorization"):   # quem estava dentro vê o motivo
+                return self._json(200, {"ator": None, "codigo": "suspensa", "erro": ecossistema.AVISO_SUSPENSA})
             return self._json(200, {"ator": {k: a.get(k) for k in ("papel", "pid", "deveTrocar")} if a else None})
         return self._estatico(caminho)
 
@@ -4681,6 +4719,8 @@ class Manipulador(BaseHTTPRequestHandler):
         if self._redirecionar():
             return
         caminho = urlparse(self.path).path
+        if self._ecossistema():
+            return
         try:
             if caminho.startswith("/api/gravacao/"):
                 return self._gravacao_post(caminho)
@@ -4741,6 +4781,11 @@ class Manipulador(BaseHTTPRequestHandler):
             time.sleep(0.4)
             return self._json(403, {"erro": "PIN incorreto."})
         bloqueio.acertou(conta, ip, marca)
+        # PIN certo, mas o Controle Aggilli suspendeu a Câmara ou bloqueou este acesso: avisa o motivo, sem entrar
+        if eco.suspensa():
+            return self._json(403, {"erro": ecossistema.AVISO_SUSPENSA, "codigo": "suspensa"})
+        if papel == "parlamentar" and eco.bloqueado(pid):
+            return self._json(403, {"erro": ecossistema.AVISO_BLOQUEADO, "codigo": "bloqueado"})
         with trava:
             ator = {"papel": papel, "pid": pid if papel == "parlamentar" else None, "criado": agora(), "uso": agora(),
                     "deveTrocar": TROCA_PIN_OBRIGATORIA and pin_exige_troca(papel, pin, pid)}
@@ -4751,6 +4796,8 @@ class Manipulador(BaseHTTPRequestHandler):
         return self._json(200, {"token": token, "ator": {k: ator[k] for k in ("papel", "pid", "deveTrocar")}})
 
     def _trocar_pin(self, corpo):
+        if eco.suspensa():
+            return self._json(403, {"erro": ecossistema.AVISO_SUSPENSA, "codigo": "suspensa"})
         with trava:
             token = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
             ator = self._ator(troca_ok=True)
@@ -4776,6 +4823,7 @@ class Manipulador(BaseHTTPRequestHandler):
             if ator["papel"] == "presidente":
                 S["_pinPresidente"] = h
                 S["_pinInicialPresidente"] = ""
+                S["_ecossistema"]["presidenteTemporario"] = False
             else:
                 S["_pins"][ator["pid"]] = h
                 S["_pinsIniciais"].pop(ator["pid"], None)
@@ -4805,6 +4853,8 @@ class Manipulador(BaseHTTPRequestHandler):
         return self._json(*r) if r else None
 
     def _acao(self, corpo):
+        if eco.suspensa():
+            return self._json(403, {"erro": ecossistema.AVISO_SUSPENSA, "codigo": "suspensa"})
         nome, args = corpo.get("nome"), dict(corpo.get("args") or {})
         with trava:
             ator_pk = self._ator()
@@ -4865,6 +4915,9 @@ def _pin_confere(pid: str, pin: str) -> bool:
 
 passkeys = passkey.Passkeys(db, S, trava, registrar, confirmar, bloqueio, _pin_confere,
                             lambda pid: parl(pid)["nome"], ACOES_COM_PIN)
+# usuários geridos pelo Controle Aggilli (/v1/ecossistema/..., desligado sem CONTROLE_ECOSSISTEMA_CHAVE)
+eco = ecossistema.Ecossistema(db, S, trava, registrar, confirmar, seguranca.hash_pin, uid,
+                              lambda pid: parlRemover(None, pid), Erro)
 
 
 class ServidorLimitado(ThreadingHTTPServer):
