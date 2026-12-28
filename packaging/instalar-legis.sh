@@ -291,7 +291,12 @@ fi
 # 80/443 e liga serviços; num PC de uso pessoal isso é engano quase sempre (o comando foi colado no terminal errado).
 # Com terminal, pede para digitar o nome da Câmara; sem terminal, só com FORCAR=1.
 area_de_trabalho() {
-  [ "$(systemctl get-default 2>/dev/null)" = graphical.target ] && return 0
+  # O alvo padrão do systemd não serve de sinal: Debian e Ubuntu Server vêm com graphical.target mesmo sem tela.
+  # Conta só o que existe de fato num computador de trabalho: um gerenciador de login gráfico (gdm, lightdm, sddm…)
+  # ligado ou uma sessão gráfica aberta agora.
+  systemctl is-enabled --quiet display-manager.service 2>/dev/null && return 0
+  local dm; dm=$(head -n1 "${LEGIS_ARQ_DM:-/etc/X11/default-display-manager}" 2>/dev/null || true)
+  [ -n "$dm" ] && [ -x "$dm" ] && return 0
   loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}' | while read -r s; do
     loginctl show-session "$s" -p Type --value 2>/dev/null; done | grep -qE '^(x11|wayland|mir)$'
 }
