@@ -3904,9 +3904,12 @@ class Manipulador(BaseHTTPRequestHandler):
             jitsi = urlparse(str(S["remoto"].get("servidor") or ""))
         origem_jitsi = f"{jitsi.scheme}://{jitsi.netloc}" if jitsi.scheme in ("http", "https") and \
             re.fullmatch(r"[A-Za-z0-9.\-:\[\]]+", jitsi.netloc or "") else ""
+        # sem f-string dentro de f-string com as mesmas aspas: isso só existe a partir do Python 3.12, e o Debian 12
+        # (alvo do instalador) tem o 3.11
+        com_nonce = f" 'nonce-{nonce}'" if nonce else ""
         self.send_header("Content-Security-Policy",
                          "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; "
-                         f"script-src 'self'{f" 'nonce-{nonce}'" if nonce else ''} https://vlibras.gov.br "
+                         f"script-src 'self'{com_nonce} https://vlibras.gov.br "
                          # vlibras.gov.br/app redireciona para o espelho oficial no jsDelivr: só o repositório do gov.br
                          f"https://*.vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/ {origem_jitsi}".strip())
         self.send_header("X-Frame-Options", "SAMEORIGIN")

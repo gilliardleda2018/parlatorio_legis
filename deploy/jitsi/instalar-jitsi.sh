@@ -128,7 +128,18 @@ cp config/web/keys/cert.crt config/web/keys/cert.key config/storage/web/keys/
 chmod 600 config/storage/web/keys/cert.key
 [ "$(id -u)" = 0 ] && chown -R 1000:1000 config/web/keys config/storage/web
 
-"${COMPOSE[@]}" up -d
+# Subir os quatro serviços pode passar de 60 s (o padrão do compose) quando a máquina baixa outras coisas ao mesmo
+# tempo (a IA e a transcrição instalam em paralelo). Espera mais e tenta de novo: "up -d" de novo é seguro.
+export COMPOSE_HTTP_TIMEOUT="${COMPOSE_HTTP_TIMEOUT:-300}" DOCKER_CLIENT_TIMEOUT="${DOCKER_CLIENT_TIMEOUT:-300}"
+SUBIU=0
+for TENTATIVA in 1 2 3; do
+  if "${COMPOSE[@]}" up -d; then SUBIU=1; break; fi
+  [ "$TENTATIVA" -lt 3 ] && { echo "Os serviços da videoconferência não subiram (tentativa $TENTATIVA de 3); tentando de novo em ${JITSI_ESPERA:-20} s..."; sleep "${JITSI_ESPERA:-20}"; }
+done
+if [ "$SUBIU" != 1 ]; then
+  echo "A videoconferência não subiu depois de 3 tentativas. O LEGIS continua funcionando sem ela; tente de novo com:  sudo legis extras"
+  exit 1
+fi
 
 if [ "${SEM_PARLATORIO:-0}" != "1" ] && [ -f "$ENVF" ]; then
   for k in JITSI_URL JITSI_SEGREDO JITSI_APP_ID; do sed -i "/^$k=/d" "$ENVF"; done
